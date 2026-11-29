@@ -89,7 +89,8 @@ export function useAction<I, R>(action: (input: I) => Promise<Result<R>>, opts: 
         if (!r.ok && r.error === 'stepUpRequired' && (await askStepUp())) r = await action(input);
         if (r.ok) {
           if (opts.successMessage) toast('success', opts.successMessage);
-        } else if (r.error !== 'validation' && r.error !== 'stepUpRequired') {
+        } else if (r.error !== 'stepUpRequired') {
+          // validation errors are toasted too (forms that render field errors show them in addition)
           toast('danger', t.has(r.error) ? t(r.error, r.params ?? {}) : t('server', { ref: '' }));
         }
         return r;

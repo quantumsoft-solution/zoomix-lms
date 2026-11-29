@@ -30,7 +30,7 @@ export function BranchesManager({ branches, canEdit, locale }: { branches: Branc
       {canEdit ? (
         <div className="flex justify-end"><Button onClick={() => setEditBranch({ isActive: true, isOnline: false })}><Plus />{t('branches.newBranch')}</Button></div>
       ) : null}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {branches.map((b) => (
           <Card key={b.id} className={b.isActive ? '' : 'opacity-60'}>
             <CardHeader

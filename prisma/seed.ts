@@ -246,11 +246,16 @@ async function seedAcademy(
     const added = await tenantTx(
       existing.id,
       async (tx) => {
+        const added: string[] = [];
         if (opts.full && (await tx.group.count()) === 0) {
           await seedGroups(tx, existing.id, domain);
-          return ['groups'];
+          added.push('groups');
         }
-        return [];
+        if (opts.full && (await tx.feePlan.count()) === 0 && (await tx.group.count()) > 0) {
+          await seedOperations(tx, existing.id);
+          added.push('fees+payments+attendance+requests');
+        }
+        return added;
       },
       { timeout: TX_TIMEOUT },
     );
@@ -529,7 +534,10 @@ async function seedAcademy(
           where: { academyId_year: { academyId: A, year } },
           data: { last: opts.studentCount },
         });
-        if (opts.full) await seedGroups(tx, A, domain);
+        if (opts.full) {
+      await seedGroups(tx, A, domain);
+      await seedOperations(tx, A);
+    }
       },
       { timeout: TX_TIMEOUT },
     );
@@ -881,6 +889,116 @@ async function seedGroups(tx: Tx, A: string, domain: string) {
           },
         });
     }
+  }
+}
+
+/** Phase 2 demo data (docs/11): fee plans, payments (gapless receipts), overdue, attendance, requests. */
+async function seedOperations(tx: Tx, _academyId: string) {
+  const now = Date.now();
+  const year = new Date().getUTCFullYear();
+  const rec = Object.fromEntries((await tx.user.findMany({ where: { role: 'RECEPTIONIST' }, select: { id: true, branchId: true } })).map((u) => [u.branchId!, u.id]));
+  const manager = await tx.user.findFirstOrThrow({ where: { role: 'MANAGER' } });
+  const branches = await tx.branch.findMany({});
+  const fallbackBranch = branches.find((b) => b.code === 'NC')!;
+  const seq = new Map<string, number>();
+  const nextReceipt = (b: { id: string; code: string }) => {
+    const n = (seq.get(b.id) ?? 0) + 1;
+    seq.set(b.id, n);
+    return `RCP-${b.code}-${year}-${String(n).padStart(6, '0')}`;
+  };
+  const enrollments = await tx.enrollment.findMany({ include: { group: { include: { level: true } }, student: true }, orderBy: { enrolledAt: 'asc' } });
+  let overdueMade = 0;
+  let voided = false;
+  for (const [i, e] of enrollments.entries()) {
+    const isMariam = e.student.nameEn === 'Mariam Hassan';
+    const price = e.group.level.price;
+    const discount = isMariam || i % 5 === 0 ? 10 : i % 11 === 0 ? 20 : 0;
+    const net = price - Math.round((price * discount) / 100);
+    const pending = discount > 15;
+    const billable = pending ? price : net;
+    const installments = isMariam || i % 3 !== 0 ? 3 : 1;
+    const start = e.group.startDate;
+    const base = Math.floor(billable / installments / 100) * 100;
+    const plan = await tx.feePlan.create({
+      data: {
+        enrollmentId: e.id, listPrice: price, discountType: discount ? 'PERCENT' : 'NONE', discountValue: discount,
+        discountReason: discount === 10 ? 'Early bird' : discount === 20 ? 'Sibling discount' : null,
+        discountStatus: discount === 0 ? 'NONE' : pending ? 'PENDING' : 'APPROVED', netAmount: billable,
+        planType: installments === 1 ? 'FULL' : 'INSTALLMENTS', installmentsCount: installments, createdById: rec[e.student.homeBranchId] ?? manager.id,
+      },
+    });
+    const branch = branches.find((b) => b.id === e.student.homeBranchId && !b.isOnline) ?? fallbackBranch;
+    for (let k = 0; k < installments; k++) {
+      const due = isMariam && k === 1 ? new Date(now + 5 * 86400_000) : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + k, Math.min(start.getUTCDate(), 28)));
+      const amount = k === 0 ? billable - base * (installments - 1) : base;
+      const completed = e.group.status === 'COMPLETED';
+      // paid: completed → all; first installment always; others paid if due & not chosen as overdue
+      const makeOverdue = !completed && k > 0 && due.getTime() < now && overdueMade < 15 && i % 2 === 0;
+      const paid = completed || k === 0 || (due.getTime() < now && !makeOverdue);
+      const status = paid ? 'PAID' : due.getTime() < now ? 'OVERDUE' : 'PENDING';
+      if (makeOverdue) overdueMade++;
+      const inst = await tx.installment.create({ data: { feePlanId: plan.id, number: k + 1, dueDate: due, amount, paidAmount: paid ? amount : 0, status } });
+      if (paid) {
+        const number = nextReceipt(branch);
+        const paidAt = new Date(Math.min(now - 3600_000, Math.max(due.getTime() - 2 * 86400_000, e.enrolledAt.getTime())));
+        const pay = await tx.payment.create({
+          data: { feePlanId: plan.id, installmentId: inst.id, amount, method: (['CASH', 'CASH', 'BANK_TRANSFER', 'WALLET', 'CARD_POS'] as const)[i % 5], reference: i % 5 >= 2 ? `TRX-${100000 + i * 7 + k}` : null, paidAt, recordedById: rec[branch.id] ?? manager.id, branchId: branch.id, allocations: { create: [{ installmentId: inst.id, amount }] }, receipt: { create: { number } } },
+        });
+        if (!voided && i === 7 && k === 0) {
+          // one voided receipt (docs/11) — re-recorded right after
+          voided = true;
+          await tx.payment.update({ where: { id: pay.id }, data: { voidedAt: new Date(paidAt.getTime() + 600_000), voidReason: 'Wrong amount typed', voidedById: rec[branch.id] ?? manager.id } });
+          await tx.payment.create({ data: { feePlanId: plan.id, installmentId: inst.id, amount, method: 'CASH', paidAt: new Date(paidAt.getTime() + 900_000), recordedById: rec[branch.id] ?? manager.id, branchId: branch.id, allocations: { create: [{ installmentId: inst.id, amount }] }, receipt: { create: { number: nextReceipt(branch) } } } });
+        }
+      }
+    }
+  }
+  for (const [branchId, last] of seq) await tx.receiptSequence.create({ data: { branchId, year, last } });
+
+  // Attendance for HELD sessions: ~85% present; 4 students near the limit, 1 over; Mariam: 2 absences.
+  const held = await tx.session.findMany({ where: { status: 'HELD' }, include: { group: { include: { enrollments: { include: { student: true } } } } }, orderBy: { startAt: 'asc' } });
+  const absences = new Map<string, number>();
+  const nearLimit = new Set<string>();
+  const overLimit = new Set<string>();
+  const running = enrollments.filter((e) => e.group.status === 'RUNNING' && e.student.nameEn !== 'Mariam Hassan');
+  running.slice(3, 7).forEach((e) => nearLimit.add(e.id));
+  if (running[8]) overLimit.add(running[8].id);
+  for (const s of held) {
+    for (const [k, e] of s.group.enrollments.entries()) {
+      const isMariam = e.student.nameEn === 'Mariam Hassan';
+      const a = absences.get(e.id) ?? 0;
+      let status: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' = 'PRESENT';
+      const r = (s.index * 31 + k * 17) % 100;
+      if (isMariam) status = (s.index === 2 || s.index === 4) ? 'ABSENT' : 'PRESENT';
+      else if (overLimit.has(e.id) && a < 4) status = 'ABSENT';
+      else if (nearLimit.has(e.id) && a < 2) status = 'ABSENT';
+      else if (r < 7 && a < 1 && !nearLimit.has(e.id)) status = 'ABSENT';
+      else if (r < 12) status = 'LATE';
+      else if (r < 14) status = 'EXCUSED';
+      if (status === 'ABSENT') absences.set(e.id, a + 1);
+      await tx.attendance.create({ data: { sessionId: s.id, enrollmentId: e.id, status, mode: e.attendanceMode, recordedById: s.instructorId ?? manager.id, recordedAt: new Date(s.startAt.getTime() + 10 * 60_000) } });
+    }
+  }
+  for (const [eid, n] of absences) {
+    const e = enrollments.find((x) => x.id === eid)!;
+    const limit = Math.floor((e.group.level.sessionsCount * 25) / 100);
+    if (n > limit) await tx.enrollment.update({ where: { id: eid }, data: { absenceExceeded: true } });
+    else if (n >= Math.max(1, Math.floor(limit * 0.75))) await tx.enrollment.update({ where: { id: eid }, data: { absenceWarnedAt: new Date() } });
+  }
+
+  // Registration requests in every status
+  const programs = await tx.program.findMany({ include: { levels: { take: 1 } } });
+  const names = ['سلمى فاروق', 'كريم وائل', 'هدى عصام', 'آدم حسين', 'ريم ممدوح', 'مالك سيد', 'جودي أشرف', 'ياسين طارق'];
+  const statuses = ['NEW', 'NEW', 'NEW', 'CONTACTED', 'PLACEMENT_SCHEDULED', 'ACCEPTED', 'REJECTED', 'CANCELLED'] as const;
+  for (const [k, name] of names.entries()) {
+    const p = programs[k % programs.length];
+    await tx.registrationRequest.create({
+      data: {
+        source: k % 3 === 0 ? 'PHONE' : 'PUBLIC_FORM', name, phone: `0109${String(1000000 + k * 7331).slice(0, 7)}`, programId: p.id, levelId: p.levels[0]?.id,
+        preferredBranchId: branches[k % 2].id, preferredMode: (['IN_PERSON', 'ONLINE', 'HYBRID'] as const)[k % 3], preferredTime: k % 2 ? 'مساءً' : 'صباحًا', status: statuses[k],
+        notes: statuses[k] === 'NEW' ? [] : [{ at: new Date(now - 86400_000).toISOString(), by: 'seed', text: 'تم الاتصال وتحديد موعد زيارة' }],
+      },
+    });
   }
 }
 

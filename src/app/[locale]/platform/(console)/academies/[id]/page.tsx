@@ -29,7 +29,7 @@ export default async function AcademyDetail({ params }: { params: Promise<{ loca
         <StatCard icon={Building2} tint="warning" label={t('platform.branches')} value={`${u.branches}`} unit={`/ ${a.maxBranches}`} />
         <StatCard icon={Layers} tint="success" label={t('platform.groups')} value={`${u.groups}`} />
       </div>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card><CardHeader title={t('platform.plan')} /><PlanForm academyId={a.id} plan={a} /></Card>
         <Card><CardHeader title={t('common.status')} /><StatusForm academyId={a.id} options={[...NEXT[a.status]]} /></Card>
         <Card className="xl:col-span-2"><CardHeader title={t('platform.inviteAdmin')} /><InviteAdminForm academyId={a.id} /></Card>

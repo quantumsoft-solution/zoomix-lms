@@ -21,7 +21,7 @@ export async function ProgramsListPage({ ctx, locale, base }: { ctx: UserCtx; lo
     <>
       <PageHeader title={t('programs.title')} description={t('programs.subtitle')} actions={isCommercial(ctx) ? <Button asChild><A href={`${base}/new`}><Plus />{t('programs.new')}</A></Button> : null} />
       {programs.length === 0 ? <Card><EmptyState title={t('common.noData')} /></Card> : null}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {programs.map((p) => (
           <A key={p.id} href={`${base}/${p.id}`} className="block">
             <Card className={`h-full hover:border-primary-200 transition-colors ${p.isActive ? '' : 'opacity-60'}`}>

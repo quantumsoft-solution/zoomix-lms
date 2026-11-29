@@ -58,3 +58,31 @@
 - Impersonation is not built yet (Phase 4).
 - Tenant data export/deletion jobs come in Phase 4; Phase 1 only sets the `PENDING_DELETION` state with its 30-day grace period.
 - The ZAP baseline currently crawls the public and login pages only. Authenticated ZAP scans are planned for Phase 6.
+
+## Phase 2 — Daily operations: registration, payments, attendance, schedules, public form
+**New assets / entry points:**
+- Money flows: fee plans, payments, receipts, voids, discounts.
+- Attendance marks and absence flags.
+- The public registration form (unauthenticated); the `.ics` feed; the receipt print pages.
+- Serverless job draining and the Vercel cron endpoint.
+- Production hosting behind the company-site proxy (`quantumsoft.solutions/zoomix-lms`).
+
+| STRIDE | Abuse case | Mitigation | Evidence |
+|---|---|---|---|
+| T | Double receipt on double-click/retry | Idempotency keys on register, payment and attendance save; the server returns the stored result | `registration-payments.test.ts` (idempotent), attendance idempotent test |
+| T | Receipt number gaps/duplicates under load | Row-locked `ReceiptSequence` per academy+branch+year inside the payment transaction | 20 concurrent payments → contiguous numbers |
+| T | Partial registration (enrollment without fee plan) | One transaction: enrollment + fee plan + payment + receipt; a failure rolls everything back | "rolls back the enrollment" test |
+| T/R | Silent edits to money or attendance | Voids instead of deletes (reason, step-up, audit); attendance edits after the first save are audited; manual entries need a reason | payments & attendance tests |
+| E | Receptionist granting large discounts | Above 15% → `PENDING`, billed at list price; only Manager/Admin decide; never the requester (self-approval blocked) | discount test |
+| E | Instructor editing attendance days later | Window [start − 15 min, end + 48 h]; after that only Admin (reason) or Receptionist manual entry (reason) | window test |
+| E | Receptionist reaching academic data | No academic module grants; crawler e2e visits every built route as a receptionist (other areas → 404; no academic terms in reception pages or APIs); the student file has no grades tab | `phase2-operations.spec.ts` crawler |
+| I | IDOR on fee plans/payments/sessions across branches or academies | Every lookup scoped (`payment`, `feePlan`, `session`, `room` entities) → 404 | IDOR tests (other branch, other academy) |
+| S/D | Spam on the public form | Per-IP rate limit (5/h) + honeypot; identical success response for bots; validation of program/branch IDs inside the tenant | request test |
+| S | Cron endpoint abuse | Constant-time Bearer `CRON_SECRET`; idempotent singleton jobs | `/api/cron/jobs` |
+| S | CSRF via the proxied origin | Server Actions `allowedOrigins` = the public origin only; route-handler Origin allow-list | production login through the proxy |
+| I | Receipt/ICS leakage | Scoped receipt reads; `.ics` contains only the caller's scoped sessions | `icsFor` test |
+
+**Residual / follow-ups:**
+- Production SMTP and S3 are not configured yet: emails are logged, and exports aren't durable.
+- The receipt PDF is produced by browser print (D43); server-side PDF archiving comes in Phase 4.
+- The k6 peak test against staging is still pending (the script is ready).

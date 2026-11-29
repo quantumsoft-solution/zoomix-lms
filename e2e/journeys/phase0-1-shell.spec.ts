@@ -35,7 +35,7 @@ test('RTL Arabic and LTR English shells', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
   await page.goto(`${BASE()}/en/app/instructor`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Welcome');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Today');
 });
 
 test('session cookie from academy A is not accepted on academy B', async ({ page, context, request }) => {

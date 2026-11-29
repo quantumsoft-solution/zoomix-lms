@@ -11,6 +11,7 @@ async function registerAll() {
   if (registered) return;
   await import('../services/users-import');
   await import('../services/audit-log');
+  await import('../services/payments');
   registered = true;
 }
 
@@ -47,7 +48,12 @@ export async function enqueueRelays() {
   const { enqueue } = await import('./enqueue');
   const academies = await rootPrisma.academy.findMany({ where: { status: { in: ['ACTIVE', 'ONBOARDING', 'SUSPENDED'] } }, select: { id: true }, take: 1000 });
   const win = Math.floor(Date.now() / 30_000);
-  for (const a of academies) await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
+  const day = new Date().toISOString().slice(0, 10);
+  for (const a of academies) {
+    await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
+    // daily finance job (overdue + reminders) — once per academy per day (docs/05 M12)
+    await enqueue('finance.daily', { academyId: a.id }, { singletonKey: `finance:${a.id}:${day}` });
+  }
 }
 
 /** Serverless mode: after a successful action, relay this academy's outbox and drain queues (non-blocking). */

@@ -16,7 +16,7 @@ export function ProgramForm({ program, base }: { program: P; base: string }) {
   const { run, pending } = useAction(saveProgramAction, { successMessage: t('programs.saved') });
   return (
     <form
-      className="grid gap-4 sm:grid-cols-2"
+      className="grid grid-cols-1 gap-4 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);

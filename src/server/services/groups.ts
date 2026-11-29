@@ -257,3 +257,33 @@ export async function groupWizardOptions(ctx: UserCtx, locale: string) {
     instructors: instructors.map((u) => ({ id: u.id, label: (ar ? u.instructorProfile?.nameAr : u.instructorProfile?.nameEn) ?? u.email ?? u.id, branchIds: u.instructorProfile?.branches.map((b) => b.branchId) ?? [] })),
   };
 }
+
+/** First attendance save marks the session HELD and stamps actualStartAt (punctuality KPI). Caller's tx. */
+export async function markSessionHeldTx(tx: Tx, sessionId: string, actualStartAt: Date) {
+  await tx.session.updateMany({ where: { id: sessionId, status: { in: ['SCHEDULED', 'MAKEUP'] } }, data: { status: 'HELD', actualStartAt } });
+}
+
+/* ───── session-level writers used by schedule.ts (this module owns Session & RoomBooking) ───── */
+export async function setSessionLinksTx(tx: Tx, sessionId: string, links: { meetingUrl?: string | null; recordingUrl?: string | null }) {
+  await tx.session.update({ where: { id: sessionId }, data: { ...(links.meetingUrl !== undefined ? { meetingUrl: links.meetingUrl } : {}), ...(links.recordingUrl !== undefined ? { recordingUrl: links.recordingUrl } : {}) } });
+}
+
+export async function cancelSessionTx(tx: Tx, sessionId: string, reason: string, byInstructor: boolean) {
+  await tx.session.update({ where: { id: sessionId }, data: { status: 'CANCELLED', cancelReason: reason, cancelledByInstructor: byInstructor } });
+  await tx.roomBooking.deleteMany({ where: { sessionId } });
+}
+
+export async function createMakeupTx(
+  tx: Tx,
+  i: { of: { id: string; groupId: string; index: number; sessionPlanId: string | null; meetingUrl: string | null; date: Date }; startAt: Date; endAt: Date; roomId: string | null; instructorId: string | null; bookedById: string },
+) {
+  const s = await tx.session.create({
+    data: { groupId: i.of.groupId, sessionPlanId: i.of.sessionPlanId, index: i.of.index, date: new Date(`${i.startAt.toISOString().slice(0, 10)}T00:00:00Z`), startAt: i.startAt, endAt: i.endAt, roomId: i.roomId, meetingUrl: i.of.meetingUrl, status: 'MAKEUP', makeupOfSessionId: i.of.id, instructorId: i.instructorId },
+  });
+  if (i.roomId) await tx.roomBooking.create({ data: { roomId: i.roomId, startAt: i.startAt, endAt: i.endAt, purpose: 'MAKEUP', sessionId: s.id, bookedById: i.bookedById } });
+  return s;
+}
+
+export async function bookRoomTx(tx: Tx, i: { roomId: string; startAt: Date; endAt: Date; purpose: 'EVENT' | 'OTHER' | 'MAKEUP'; title: string; bookedById: string }) {
+  return tx.roomBooking.create({ data: { roomId: i.roomId, startAt: i.startAt, endAt: i.endAt, purpose: i.purpose, title: i.title.slice(0, 120), bookedById: i.bookedById } });
+}

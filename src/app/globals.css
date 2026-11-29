@@ -111,3 +111,11 @@
 
 /* English: Inter first for Latin, Plex Arabic fallback (docs/07 §2) */
 .font-en body { font-family: var(--font-inter), var(--font-plex), system-ui, sans-serif; }
+
+/* A5 receipt print layout (docs/07 §8) */
+@media print {
+  @page receipt { size: A5 portrait; margin: 0; }
+  .receipt-sheet { page: receipt; max-width: none; box-shadow: none; }
+  aside, header.sticky, nav.fixed { display: none !important; }
+  main { padding: 0 !important; }
+}

@@ -19,8 +19,7 @@ const optionalEmail = z
   .transform((v) => (v ? v : undefined))
   .pipe(z.email('email').optional());
 
-export const createUserSchema = z
-  .object({
+export const createUserObject = z.object({
     role: z.enum(ACADEMY_ROLE_VALUES),
     nameAr: z.string().trim().min(2).max(120),
     nameEn: z.string().trim().min(2).max(120),
@@ -40,12 +39,17 @@ export const createUserSchema = z
     specialties: z.array(z.string().max(40)).max(20).optional(),
     branchIds: z.array(z.string().max(40)).max(50).optional(),
     idempotencyKey: z.string().max(80).optional(),
-  })
+  });
+
+export const createUserSchema = createUserObject
   .refine((v) => v.email || v.phone, { message: 'contactRequired', path: ['email'] })
   .refine((v) => v.role !== 'RECEPTIONIST' || v.branchId, { message: 'branchRequired', path: ['branchId'] })
   .refine((v) => v.role !== 'STUDENT' || v.branchId, { message: 'branchRequired', path: ['branchId'] });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+/** Student file inside the registration wizard: home branch is decided server-side (receptionist branch or group branch). */
+export const registrationStudentSchema = createUserObject.refine((v) => v.email || v.phone, { message: 'contactRequired', path: ['email'] });
 
 export const updateUserSchema = z.object({
   id: z.string().max(40),

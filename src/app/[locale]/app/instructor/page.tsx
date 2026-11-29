@@ -1,10 +1,10 @@
 import { setRequestLocale } from 'next-intl/server';
 import { guardArea } from '@/server/area';
-import { RoleHome } from '@/components/pages/role-home';
+import { InstructorToday } from '@/components/pages/dashboards';
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { user, tenant } = await guardArea(locale, 'instructor');
-  return <RoleHome user={user} tenant={tenant} locale={locale} phase={2} />;
+  const { ctx } = await guardArea(locale, 'instructor');
+  return <InstructorToday ctx={ctx} locale={locale} />;
 }

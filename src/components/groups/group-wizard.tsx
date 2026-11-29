@@ -56,7 +56,7 @@ export function GroupWizard({ options, base, tz }: { options: Options; base: str
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label={t('groups.wizard.level')} htmlFor="g-level" className="sm:col-span-2 lg:col-span-3">
           <Select id="g-level" value={levelId} onChange={(e) => { setLevelId(e.target.value); setCapacity(options.levels.find((l) => l.id === e.target.value)?.capacity ?? capacity); invalidate(); }}>
             {options.levels.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
@@ -147,7 +147,7 @@ export function GroupWizard({ options, base, tz }: { options: Options; base: str
             <ModeChip mode={mode} label={t(`mode.${mode}`)} />
             {preview.conflicts.length === 0 ? <Chip tone="success">{t('groups.wizard.noConflicts')}</Chip> : null}
           </div>
-          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {preview.sessions.map((s) => {
               const cs = preview.conflicts.filter((c) => c.index === s.index);
               const block = cs.some((c) => c.severity === 'BLOCK');

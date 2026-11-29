@@ -34,7 +34,7 @@ export default async function UserDetail({ params }: { params: Promise<{ locale:
         description={t(`roles.${u.role}`)}
         actions={<A className="text-primary-600 font-medium" href={`/${locale}/app/admin/users`}>{t('common.backToList')}</A>}
       />
-      <div className="grid gap-4 xl:grid-cols-[1fr_1.4fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_1.4fr]">
         <Card>
           <div className="flex items-center gap-3 mb-4">
             <Avatar name={name} size={48} />

@@ -13,7 +13,9 @@ export async function UsersTable({
   branches,
   hrefFor,
   showRole = true,
+  studentBase,
 }: {
+  studentBase?: string;
   rows: UserRow[];
   locale: string;
   branches: Map<string, string>;
@@ -26,7 +28,7 @@ export async function UsersTable({
     <DataTable
       rows={rows}
       rowKey={(u) => u.id}
-      onRowHref={hrefFor ? (u) => hrefFor(u.id) : undefined}
+      onRowHref={hrefFor ? (u) => hrefFor(u.id) : studentBase ? (u) => (u.studentProfileId ? `${studentBase}/${u.studentProfileId}` : undefined) : undefined}
       empty={<EmptyState title={t('users.emptyTitle')} description={t('users.emptyBody')} />}
       columns={[
         {

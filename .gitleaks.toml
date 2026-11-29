@@ -3,6 +3,6 @@ title = "zoomix gitleaks config"
 useDefault = true
 [allowlist]
 description = "Local dev files and generated artifacts (never committed)"
-paths = ['''\.env$''', '''\.demo-totp\.json$''', '''node_modules''', '''\.next''', '''reports/''', '''pnpm-lock\.yaml''', '''test-results''', '''playwright-report''']
+paths = ['''\.env$''', '''\.env\.local$''', '''\.demo-totp\.json$''', '''node_modules''', '''\.next''', '''reports/''', '''pnpm-lock\.yaml''', '''test-results''', '''playwright-report''']
 # Test fixtures use throwaway demo passwords by design (no real credentials).
 regexes = ['''Fresh-Garden-42x''', '''Brand-New-Pass-77''', '''Another-Pass-88''', '''Zoomix@2026''']

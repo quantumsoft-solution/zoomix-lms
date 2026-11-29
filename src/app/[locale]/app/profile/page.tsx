@@ -16,7 +16,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
   return (
     <>
       <PageHeader title={t('profile.title')} description={locale === 'ar' ? user.nameAr : user.nameEn} />
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <CardHeader title={t('profile.twoFactor')} />
           <div className="flex items-start gap-3">

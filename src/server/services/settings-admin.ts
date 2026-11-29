@@ -6,7 +6,7 @@ import type { UserCtx } from '../ctx';
 import { assertCan } from '../auth/permissions';
 import { audit } from '../audit/audit';
 import { ConflictError, DomainError } from '../core/errors';
-import { SETTING_DEFAULTS, type SettingKey } from '../settings';
+import { invalidateSettings, SETTING_DEFAULTS, type SettingKey } from '../settings';
 
 export const SETTING_SECTIONS: Record<string, SettingKey[]> = {
   general: ['academy.nameAr', 'academy.nameEn', 'academy.timezone', 'academy.currency', 'academy.defaultLocale', 'academy.digits', 'academy.weekStart'],
@@ -89,6 +89,7 @@ export async function saveSection(ctx: UserCtx, input: { section: string; values
       before[key] = cur?.value ?? SETTING_DEFAULTS[key];
       after[key] = value;
     }
+    invalidateSettings(ctx.academyId);
     if (Object.keys(after).length) await audit(tx, { actor: ctx.user, module: 'settings', action: `settings.${input.section}`, entityType: 'Setting', entityId: input.section, before, after, meta: ctx.meta });
     return { changed: Object.keys(after).length };
   });

@@ -38,11 +38,12 @@ export interface UserRow {
   nameEn: string;
   studentCode: string | null;
   homeBranchId: string | null;
+  studentProfileId: string | null;
   totpEnabled: boolean;
 }
 
 const userInclude = {
-  studentProfile: { select: { studentCode: true, nameAr: true, nameEn: true, homeBranchId: true } },
+  studentProfile: { select: { id: true, studentCode: true, nameAr: true, nameEn: true, homeBranchId: true } },
   instructorProfile: { select: { nameAr: true, nameEn: true } },
   staffProfile: { select: { nameAr: true, nameEn: true } },
 } satisfies Prisma.UserInclude;
@@ -64,6 +65,7 @@ function toRow(u: UserWithProfiles): UserRow {
     nameEn: p?.nameEn ?? '',
     studentCode: u.studentProfile?.studentCode ?? null,
     homeBranchId: u.studentProfile?.homeBranchId ?? null,
+    studentProfileId: (u.studentProfile as { id?: string } | null)?.id ?? null,
     totpEnabled: Boolean(u.totpEnabledAt),
   };
 }
@@ -121,11 +123,20 @@ async function issueInvite(tx: Tx, userId: string) {
   return token;
 }
 
-export async function createUser(ctx: UserCtx, input: CreateUserInput, opts: { appUrl: string; locale: string }) {
-  assertCan(ctx.user, 'users', 'create');
+export async function createUser(ctx: UserCtx, input: CreateUserInput, opts: { appUrl: string; locale: string; viaRegistration?: boolean }) {
   const actor = ctx.user;
+  if (opts.viaRegistration) {
+    // D41: the student file is part of registration (Registration: Full for Admin/Manager/Receptionist)
+    assertCan(actor, 'registration', 'create');
+    if (input.role !== 'STUDENT') throw new DomainError('receptionistStudentsOnly', {}, 403);
+    if (actor.role === 'RECEPTIONIST') input = { ...input, branchId: actor.branchId ?? undefined };
+  } else {
+    assertCan(actor, 'users', 'create');
+  }
   // M1 / D13: receptionist creates STUDENT users only, in own branch.
-  if (actor.role === 'RECEPTIONIST') {
+  if (opts.viaRegistration) {
+    /* already constrained above */
+  } else if (actor.role === 'RECEPTIONIST') {
     if (input.role !== 'STUDENT') throw new DomainError('receptionistStudentsOnly', {}, 403);
     input = { ...input, branchId: actor.branchId ?? undefined };
   } else if (actor.role !== 'ADMIN') {

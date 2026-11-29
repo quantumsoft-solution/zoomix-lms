@@ -120,7 +120,7 @@ export default async function DevUi({ params }: { params: Promise<{ locale: stri
           <div className="flex flex-wrap gap-2 mt-3">
             <ModeChip mode="IN_PERSON" label={modeLabel.IN_PERSON} /><ModeChip mode="ONLINE" label={modeLabel.ONLINE} /><ModeChip mode="HYBRID" label={modeLabel.HYBRID} />
           </div>
-          <div className="grid sm:grid-cols-2 gap-4 mt-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-5">
             <Field label={ar ? 'رقم الموبايل' : 'Mobile'} help={ar ? 'سيُرسل إليه بيانات الدخول' : 'Login details will be sent here'}><PhoneInput defaultValue="1012345678" /></Field>
             <Field label={ar ? 'قيمة الخصم' : 'Discount'} error={ar ? 'الخصم أكبر من ١٥٪ يحتاج موافقة المدير' : 'Discounts above 15% need manager approval'}><Input aria-invalid defaultValue="25%" /></Field>
             <Field label={ar ? 'الفرع' : 'Branch'}><Select><option>{ar ? 'مدينة نصر' : 'Nasr City'}</option><option>{ar ? 'مصر الجديدة' : 'Heliopolis'}</option></Select></Field>

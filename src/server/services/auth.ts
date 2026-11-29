@@ -61,7 +61,7 @@ export async function login(
     return { ok: false, error: 'rateLimited' };
   }
   const db = tenantDb(academyId);
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, academyId);
   const user = await db.user.findFirst({ where: { academyId, ...ident, deletedAt: null } });
   if (!user) {
     await verifyPassword(DUMMY_HASH, password); // equalize timing (no user enumeration)
@@ -142,7 +142,7 @@ export async function resolveSession(academyId: string, token: string | undefine
     },
   });
   if (!s) return null;
-  const settings = await getSettings(db);
+  const settings = await getSettings(db, academyId);
   const idleMs = settings['security.sessionTimeoutMinutes'] * 60_000;
   const now = Date.now();
   const absolute = (s.absoluteExpiresAt ?? s.expiresAt).getTime();

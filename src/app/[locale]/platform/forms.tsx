@@ -65,7 +65,7 @@ export function CreateAcademyForm() {
   const { run, pending } = useRun();
   return (
     <form
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -90,7 +90,7 @@ export function PlanForm({ academyId, plan }: { academyId: string; plan: { plan:
   const { run, pending } = useRun();
   return (
     <form
-      className="grid gap-3 sm:grid-cols-2"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -131,7 +131,7 @@ export function InviteAdminForm({ academyId }: { academyId: string }) {
   const { run, pending } = useRun();
   return (
     <form
-      className="grid gap-3 sm:grid-cols-3"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);

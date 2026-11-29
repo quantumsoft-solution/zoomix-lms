@@ -78,7 +78,7 @@ export async function GroupsListPage({ ctx, locale, base, sp, branchFilter, mine
 
 export async function GroupNewPage({ ctx, locale, base }: { ctx: UserCtx; locale: string; base: string }) {
   const t = await getTranslations();
-  const [options, settings] = await Promise.all([groupWizardOptions(ctx, locale), getSettings(ctx.db)]);
+  const [options, settings] = await Promise.all([groupWizardOptions(ctx, locale), getSettings(ctx.db, ctx.academyId)]);
   return (
     <>
       <PageHeader title={t('groups.new')} actions={<A className="text-primary-600 font-medium" href={base}>{t('common.backToList')}</A>} />
@@ -90,7 +90,7 @@ export async function GroupNewPage({ ctx, locale, base }: { ctx: UserCtx; locale
 export async function GroupDetailPage({ ctx, locale, base, id }: { ctx: UserCtx; locale: string; base: string; id: string }) {
   const t = await getTranslations();
   const ar = locale === 'ar';
-  const [g, settings] = await Promise.all([getGroup(ctx, id), getSettings(ctx.db)]);
+  const [g, settings] = await Promise.all([getGroup(ctx, id), getSettings(ctx.db, ctx.academyId)]);
   const tz = settings['academy.timezone'];
   const canAssign = can(ctx.user, 'groups', 'assign') && ctx.user.role !== 'RECEPTIONIST';
   const canStatus = can(ctx.user, 'groups', 'update');
@@ -104,7 +104,7 @@ export async function GroupDetailPage({ ctx, locale, base, id }: { ctx: UserCtx;
         description={`${ar ? g.level.program.nameAr : g.level.program.nameEn} — ${ar ? g.level.nameAr : g.level.nameEn}`}
         actions={<A className="text-primary-600 font-medium" href={base}>{t('common.backToList')}</A>}
       />
-      <div className="grid gap-4 xl:grid-cols-[1fr_2fr]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="flex flex-col gap-4">
           <Card>
             <CardHeader title={t('groups.detail.info')} action={<StatusChip status={g.status} label={t(`status.${g.status}`)} />} />

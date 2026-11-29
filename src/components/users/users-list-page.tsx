@@ -47,7 +47,7 @@ export async function UsersListPage({
       />
       <ListFilters q={sp.q} role={sp.role} status={sp.status} roles={studentsOnly ? undefined : ['ADMIN', 'MANAGER', 'HEAD_INSTRUCTOR', 'INSTRUCTOR', 'RECEPTIONIST', 'STUDENT']} />
       <Card className="p-5">
-        <UsersTable rows={page.items} locale={locale} branches={branches} hrefFor={detailHref} showRole={!studentsOnly} />
+        <UsersTable rows={page.items} locale={locale} branches={branches} hrefFor={detailHref} showRole={!studentsOnly} studentBase={studentsOnly ? base : undefined} />
         {nextHref ? (
           <div className="flex justify-center mt-4">
             <Button asChild variant="secondary"><A href={nextHref}>{t('users.loadMore')}</A></Button>

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 export async function AuthFrame({ title, subtitle, children, foot }: { title: string; subtitle?: string; children: ReactNode; foot?: ReactNode }) {
   const t = await getTranslations();
   return (
-    <div className="min-h-dvh grid lg:grid-cols-[1fr_520px]">
+    <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-[1fr_520px]">
       <section className="hidden lg:flex flex-col justify-between bg-ink-900 text-white p-12 relative overflow-hidden">
         <div className="flex items-center gap-3">
           <div className="size-11 rounded-[12px] grid place-items-center text-accent-500 font-bold text-2xl bg-[linear-gradient(135deg,var(--primary-500),var(--primary-700))]">

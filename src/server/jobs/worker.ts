@@ -16,6 +16,7 @@ async function main() {
   // modules that register job handlers
   await import('../services/users-import');
   await import('../services/audit-log');
+  await import('../services/payments');
   const { rootPrisma } = await import('../db/prisma');
   const { log } = await import('../observability/logger');
   const boss = await getBoss();
@@ -31,11 +32,10 @@ async function main() {
   }
 
   // Fan-out: every 30s enqueue one outbox relay per active academy (singleton per academy+window).
+  const { enqueueRelays } = await import('./drain');
   const tick = async () => {
-    const academies = await rootPrisma.academy.findMany({ where: { status: { in: ['ACTIVE', 'ONBOARDING', 'SUSPENDED'] } }, select: { id: true } });
-    const { enqueue } = await import('./enqueue');
-    const win = Math.floor(Date.now() / 30_000);
-    for (const a of academies) await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
+    void rootPrisma;
+    await enqueueRelays(); // outbox relay per academy + daily finance job
   };
   await tick();
   setInterval(() => void tick().catch((e) => log.error('jobs.tick_failed', { err: String(e) })), 30_000);

@@ -75,7 +75,7 @@ export function LevelEditor({ level, allLevels, commercial }: { level: LevelData
 
       <TabsContent value="general">
         <form
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
           onSubmit={async (e) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
@@ -136,7 +136,7 @@ export function LevelEditor({ level, allLevels, commercial }: { level: LevelData
             );
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label={t('programs.level.minAttendance')} htmlFor={`ma-${level.id}`}><Input id={`ma-${level.id}`} name="minAtt" type="number" min={0} max={100} defaultValue={level.minAttendancePercent} /></Field>
             <Field label={t('programs.level.minGrade')} htmlFor={`mg-${level.id}`}><Input id={`mg-${level.id}`} name="minGrade" type="number" min={0} max={100} defaultValue={level.minFinalGradePercent} /></Field>
             <Field label={t('programs.level.absenceLimit')} htmlFor={`al-${level.id}`}><Input id={`al-${level.id}`} name="absLimit" type="number" min={0} max={100} defaultValue={level.absenceLimitPercent ?? ''} /></Field>
@@ -203,12 +203,12 @@ export function LevelEditor({ level, allLevels, commercial }: { level: LevelData
             );
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={`${t('programs.project.title')} — ${t('common.nameAr')}`} htmlFor={`bt-${level.id}`}><Input id={`bt-${level.id}`} name="titleAr" defaultValue={level.brief?.titleAr} required /></Field>
             <Field label={`${t('programs.project.title')} — ${t('common.nameEn')}`} htmlFor={`be-${level.id}`}><Input id={`be-${level.id}`} name="titleEn" defaultValue={level.brief?.titleEn} dir="ltr" required /></Field>
           </div>
           <Field label={t('programs.project.description')} htmlFor={`bd-${level.id}`}><Textarea id={`bd-${level.id}`} name="description" defaultValue={level.brief?.description} required /></Field>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label={t('programs.project.deadline')} htmlFor={`bo-${level.id}`}><Input id={`bo-${level.id}`} name="deadline" type="number" min={0} defaultValue={level.brief?.deadlineOffsetDays ?? 14} /></Field>
             <Field label={t('programs.project.rubricName')} htmlFor={`rn-${level.id}`}><Input id={`rn-${level.id}`} name="rubricName" defaultValue={level.brief?.rubric.name ?? 'Rubric'} required /></Field>
             <Field label={t('programs.project.passPercent')} htmlFor={`rp-${level.id}`}><Input id={`rp-${level.id}`} name="pass" type="number" min={0} max={100} defaultValue={level.brief?.rubric.passPercent ?? ''} /></Field>

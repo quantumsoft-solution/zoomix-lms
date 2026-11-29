@@ -152,9 +152,81 @@ platform console → OTP/email verification → seed → tests → gates.
 
 **Tenant isolation: PASS**
 
-## Phase 2 — Daily operations (next)
-- [ ] Registration requests (public form + inbox, honeypot + rate limit), registration wizard (student file, duplicate check, prerequisite/placement, group placement, waiting list, fee plan, first payment, receipt PDF) — atomic + idempotent
-- [ ] Schedules (instructor/student/room/branch calendars), room booking, cancel/makeup, meeting/recording links, .ics
-- [ ] Attendance (instructor screen, offline queue, manual entry with reason, rates, absence alerts)
-- [ ] Payments & installments (allocate, void, discount approval, overdue job, reminders, daily cash), gapless receipts (concurrency test)
-- [ ] Receptionist & instructor dashboards; receptionist crawler test; k6 peak baseline
+## Hosting (2026-11-29)
+- [x] Private GitHub repo `quantumsoft-solution/zoomix-lms`; push to `main` = production deploy on Vercel (`zoomix-lms`)
+- [x] Neon Postgres (us-east-1) with the least-privilege `zoomix_app` role (NOBYPASSRLS), 67 forced-RLS tables; migrations as owner during `vercel-build`
+- [x] Public URL **https://quantumsoft.solutions/zoomix-lms**:
+  - company-site rewrite (PR #10, CI green, preview-verified, merged);
+  - `basePath=/zoomix-lms`, single-tenant path mode (D39);
+  - real login verified through the proxy.
+- [x] Platform console: https://zoomix-lms-console.vercel.app/zoomix-lms/ar/platform
+- [x] Serverless jobs: `after()` drain + Vercel Cron safety net (D40)
+- [ ] Production SMTP and S3 provider: not configured yet (emails logged, exports not durable)
+
+## Phase 2 — Daily operations ✅ (2026-11-29)
+Plan: finance core (pure) → payments → registration/waiting list/transfer → attendance → schedule ops →
+actions → wizard → receipts → student file → attendance screen → schedules/rooms → payments page →
+dashboards → public form → seed v2 → tests/e2e → gates.
+
+- [x] **Registration wizard (J-R1):**
+  - student file (dedupe by phone/email/national ID), prerequisites (placement pass / manager override, audited);
+  - group placement within capacity (row lock) or waiting list, hybrid in-person seats ≤ room;
+  - fee plan (full/N installments, discount with reason; > 15% → pending manager approval, D9);
+  - first payment + receipt — **one transaction, idempotent**;
+  - e2e ≈ 2 s automated (≪ 5 min).
+- [x] Registration requests: public form (rate limit + honeypot) → branch inbox (kanban, notes, state machine) → convert to the prefilled wizard
+- [x] Waiting list FIFO offers; transfer between groups keeps history and moves the fee plan
+- [x] **Payments (M12):**
+  - record (allocation oldest-first / chosen installment, ≤ remaining), gapless receipts per branch-year (row lock; 20-way concurrency test);
+  - void (reason + step-up + audit, receipt kept); discount approval (no self-approval);
+  - overdue list with call/WhatsApp, daily cash by method, follow-up notes;
+  - daily finance job (OVERDUE + reminders −3/0/+3, idempotent).
+- [x] Receipt: A5 print page, bilingual, Arabic amount in words, VOID watermark (PDF via browser print — D43)
+- [x] **Attendance (M7):**
+  - one-screen marking (all present, 44px segments, sticky save); offline queue with idempotent retry and sync chip;
+  - window rules (instructor −15 min/+48 h; admin/receptionist with reason); edits audited;
+  - rates; absence warning/exceeded flags + notifications (D42); session → HELD + actualStartAt;
+  - e2e ≈ 2 s (≪ 30 s).
+- [x] **Schedules (M6):** week view (Sat start, academy TZ) for all roles; `.ics`; meeting/recording links; cancel (notify, free room); makeup (conflict-checked); room booking (own branch, conflict-checked)
+- [x] **Dashboards:**
+  - reception: quick actions, today's sessions, overdue, requests, absence alerts, cash today;
+  - instructor: Today, next session countdown, missing links;
+  - student: next session, next installment, attendance; student dues & receipts.
+- [x] Student file (profile, enrollments + transfer, attendance, dues & payments, follow-up notes — **no grades tab**)
+- [x] Seed v2 (non-destructive upgrade): 117 fee plans, 156 receipts (1 voided), 10 overdue, 912 attendance marks (5 warned, 1 over the limit; Mariam 2 absences), 8 requests in all states — 0 blocking conflicts
+- [x] Tests: **278 unit/integration** + **28 e2e** (incl. receptionist crawler over every built route)
+
+### Phase 2 gate results (2026-11-29)
+**Security Gate 7/7**
+- [x] 1. 14 new Server Actions via `defineAction` (+ public form via requireTenant, cron via secret, `.ics` via guardedRoute); cross-branch, cross-group and cross-tenant tests for payments, registration, attendance and schedule
+- [x] 2. Matrix + tenant isolation green; **receptionist crawler** green (all built routes; other areas 404; no academic data shapes in reception pages/APIs)
+- [x] 3. zod on all inputs (+ blank/branch regression fixed); audit on payments, voids, discounts, attendance edits/manual entries, overrides, transfers, cancellations, makeups, bookings, request changes
+- [x] 4. gitleaks ✓ (`.env.local` from `vercel link` allowlisted; it is git-ignored), Semgrep ✓, `pnpm audit` ✓
+- [x] 5. ZAP baseline: no unaccepted medium+
+- [x] 6. Step-up on void; rate limits on the public form; Origin allow-list for the proxied public origin
+- [x] 7. STRIDE note §Phase 2
+
+**Scalability Gate 5/6**
+- [x] 1. New lists bounded/paginated (payments keyset; overdue/requests/calendar bounded); indexes academyId-first
+- [x] 2. Reminders/overdue run as jobs; notifications via outbox; nothing heavy in requests
+- [x] 3. No N+1 (includes/groupBy; placement and absence flags in bounded batches)
+- [~] 4. Per-request TTFB **46–88 ms** (student home, attendance page, payments; budget 300 ms) ✅.
+  - k6 peak mix on ONE local Node instance: p95 318 ms @10 VUs, 894 ms @30 VUs (≈ 50 req/s per instance, CPU-bound).
+  - Added a per-academy settings cache.
+  - **Plan:** run the k6 peak test against a staging deployment (horizontal scaling) in Phase 5 — not against production without approval.
+- [x] 5. No schema migration this phase (seed-only), backward compatible
+- [x] 6. Boundaries green (fee-plan move and session writes routed through their owners)
+
+**Reliability Gate 5/5**
+- [x] 1. Registration, payment + receipt, void, attendance save, transfer, cancel/makeup are transactional; register/payment/attendance/group-create are idempotent
+- [x] 2. `finance.daily` job: singleton per academy-day, idempotent reminders, retries + DLQ
+- [x] 3. Attendance works offline (local queue + retry); SMS/email through the outbox; production without SMTP falls back to logging, not failing
+- [x] 4. Health checks unchanged; `action.failed` / `route.failed` structured logs; prod health OK
+- [x] 5. Restore test PASS
+
+**Tenant isolation: PASS**
+
+## Phase 3 — Academic (next)
+- [ ] Content (upload, signed URLs, approval, scheduled release, progress) • Assignments • Exams (builder, player, timer, auto/manual grading)
+- [ ] Final projects (brief, submission, rubric evaluation, approval) • Gradebook + grade batches + Head approvals inbox
+- [ ] Student portal complete (courses, assignments, exams, grades, final project, messages) • Messaging
