@@ -50,6 +50,7 @@ export default function middleware(req: NextRequest) {
   // Never trust client-supplied values for these headers: overwrite them.
   req.headers.set('x-nonce', nonce);
   req.headers.set('x-request-id', requestId);
+  req.headers.set('x-pathname', req.nextUrl.pathname);
   req.headers.set('Content-Security-Policy', csp(nonce));
 
   const { pathname } = req.nextUrl;

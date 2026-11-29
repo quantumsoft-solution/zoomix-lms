@@ -264,4 +264,42 @@ dashboards → public form → seed v2 → tests/e2e → gates.
 
 **Tenant isolation: PASS**
 
-## Phase 4 — Certificates, KPIs, surveys, reports, announcements (next)
+## Phase 4 — Completion & monitoring ✅ (2026-11-29)
+- [x] M13 Certificates: eligibility rule (attendance, weighted grade, approved & passed final project, optional no-dues) as a nightly + on-demand job. Head nominates (bulk), Manager approves (issues a gapless `CERT-YYYY-NNNNNN` + verification code) or rejects with a reason. A4-landscape print with QR (D52). Own-branch reception hands over. Admin revokes (step-up + reason). Student page. Public `/verify/[code]` (minimal fields, rate-limited, shows "revoked").
+- [x] M16 KPIs: 8 indicators as pure functions with drill-down IDs; missing indicators excluded and weights re-scaled; peer rank within program + level; bands. Definition versions are Head-only (weights = 100). Cycles; calculation as a tracked job; Head structured review (4 × 25); publish; instructor "My KPIs" (gauge, breakdown, trend, survey averages); Manager/Admin read-only.
+- [x] M17 Surveys: templates, rounds per group (manual + automatic at mid/end of a level), one anonymous response per student, aggregates only at ≥ 3 responses, feeds the KPI feedback indicator.
+- [x] M14 Announcements: audience clamped to the author's matrix scope (Admin/Manager: anyone; Head: instructors; Instructor: own groups; Reception: own branch), in-app fan-out, feed on every home.
+- [x] M15 Reports: 11 reports (docs/09 §3) through the owning module's scope; filters, summary, chart (Recharts) and table; Excel export as a job (requester scope, formula-injection-safe cells, step-up); print/PDF layout.
+- [x] Dashboards: Manager (KPI cards, 12-month revenue, branch comparison, lowest occupancy, KPI leaderboard top/bottom 5, pending approvals), Head (approval counters with oldest age, supervised instructors with KPI + alerts), Admin (system health). All read materialized `DailyStat` rows (D54).
+- [x] Platform: support sessions (TOTP step-up, reason, ≤ 60 min, single-use 2-minute entry code, red banner with end time + End now, every request audited, admins notified at start/end, auto-expiry sweep, console can end its own open sessions) (D55). Tenant export ZIP (JSON per table, students workbook, all files, credentials stripped) from Admin settings (step-up) or console request. Purge after the 30-day grace period (FK-ordered, AuditLog retained with anonymized users — D53).
+- [x] Seed v4: surveys (81 responses; Mariam has an open survey), KPI definition v1 + PUBLISHED previous cycle + OPEN current cycle, certificates (2 handed over, 8 issued, 4 nominated, 2 eligible — real eligibility gives 16, not 20), 3 announcements, daily stats.
+- [x] Tests: **336 unit/integration** (+22 pure KPI/eligibility/survey/audience/purge/zip, +16 service chains) and **42 e2e** (+7: Journey A registration → verified certificate, KPIs, student survey/certificate, receptionist reports + export step-up, support session, @mobile)
+
+### Phase 4 gate results (2026-11-29)
+**Security Gate 7/7**
+- [x] 1. 16 new Server Actions via `defineAction`; platform actions via `platformMutation` + TOTP; `/api/support/enter` is single-use + rate-limited (allow-listed in check-guards with rationale)
+- [x] 2. Matrix + tenant isolation green; receptionist crawler green over every new route (no academic reports, no KPI/survey data); scope tests per report
+- [x] 3. zod on all inputs; audit on certificate nominate/issue/reject/handover/revoke, KPI definition/calc/review/publish, survey templates/rounds, announcements, exports, support sessions (`support.request` per page)
+- [x] 4. gitleaks ✓, Semgrep ✓ (fixed: rootPrisma in a platform action → moved into the platform layer), `pnpm audit` ✓
+- [x] 5. ZAP baseline: no unaccepted medium+
+- [x] 6. Step-up on report export, academy export, certificate revoke, support session (TOTP); export cells formula-safe; tenant exports can't be downloaded from a support session
+- [x] 7. STRIDE note §Phase 4
+
+**Scalability Gate 5/6**
+- [x] 1. Lists bounded; DailyStat indexed `academyId, day`; reports use bounded reads (≤ 20k rows) with an explicit group filter for per-student progress
+- [x] 2. Exports, KPI calculation, eligibility, survey rounds, stats, tenant export and purge are jobs (tenant context, singleton keys)
+- [x] 3. No N+1 in dashboards (materialized rows + bounded `groupBy`)
+- [~] 4. TTFB: dashboards 67–127 ms (Manager 117 ms after moving branch comparison to DailyStat), reports 70–134 ms, verify 43 ms (budget 300 ms) ✅. The k6 staging test is still pending (Phase 5).
+- [x] 5. Migrations additive (`DailyStat`, `ImpersonationGrant` handoff columns); drift on tenant FKs documented (D51)
+- [x] 6. Boundaries green (stats/kpis/certificates write only their own tables; tenant purge lives in the platform layer)
+
+**Reliability Gate 5/5**
+- [x] 1. Certificate issue (number + code) is one transaction with a row-locked sequence; nomination/handover/revoke are state-machine checked; survey response unique per round
+- [x] 2. Every job is idempotent (eligibility refresh, auto rounds, stats upsert, KPI recalculation keeps manual reviews, purge only when due)
+- [x] 3. Stats refresh lazily when stale; dashboards degrade to "no data"; support sessions auto-expire
+- [x] 4. Health unchanged; `export.started`, `tenant.export.done`, `tenant.purged` security logs
+- [x] 5. Restore test PASS (migrations=7, rls_tables=69)
+
+**Tenant isolation: PASS**
+
+## Phase 5 — Launch readiness (next)

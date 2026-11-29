@@ -103,3 +103,20 @@
 | D | Large or malicious uploads | Size cap (4 MB on the DB driver, 200 MB on S3), MIME allowlist + magic bytes, virus-scan hook, per-user upload rate limit | upload unit tests |
 
 **Residual / follow-ups:** the virus-scan hook is a no-op until a scanner (ClamAV) is configured. The DB file driver is a stopgap until production S3 is configured.
+
+## Phase 4 — Certificates, KPIs, surveys, reports, announcements, support sessions, tenant lifecycle
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| S | Forged certificate | Gapless number + 10-char random code; public verify reads the DB (QR → `/verify/{code}`), shows "revoked" | verify tests, e2e Journey A |
+| S | Stolen support link | Single-use code, 2-minute window, hashed at rest, academy-bound, rate-limited; session absolute expiry = grant | impersonation test (reuse/other academy → null) |
+| T | Instructor inflates own KPI | Only the Head edits definitions/reviews/publishes; raw data comes from audited sources; drill-down IDs stored | KPI tests (manager/instructor forbidden) |
+| R | Silent certificate or KPI changes | Audit on every transition; definition versions immutable; cycles keep their version | audit assertions |
+| I | Survey de-anonymization | Aggregates only at ≥ 3 responses, comments sorted, no student IDs in results | survey tests |
+| I | Over-broad exports / reports | Each report uses the owning module's scope; the export job runs with the requester's own scope; cells formula-safe; step-up | report scope + export tests |
+| I | Support staff exfiltrate tenant data | Tenant ZIP can't be downloaded from a support session; every page view audited; admins notified | download rule, `support.request` e2e |
+| I | Public verify leaks data | Only name, program, level, issue date, status, number; rate-limited | verify tests (field set) |
+| E | Announcement to unintended audience | Audience clamped by role scope (Instructor → own groups, Reception → own branch, Head → instructors) | clampAudience tests |
+| D | Expensive dashboards / reports | Materialized DailyStat; bounded reads; heavy work in jobs | TTFB measurements |
+| — | Deletion leaves data behind / deletes too much | Purge only when PENDING_DELETION + grace elapsed; FK-ordered delete in tenant context; other academies untouched | purge test |
+
+**Residual / follow-ups:** the tenant AuditLog is retained after a purge (D53) and is removed by an ops runbook step (Phase 5/6 `ops/` docs). Support-session expiry notifications depend on the cron/drain cadence (Vercel cron is daily, plus after-action drains).

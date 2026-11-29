@@ -120,6 +120,7 @@ export interface ResolvedSession {
     branchCode: string | null;
     totpEnabled: boolean;
     requires2fa: boolean;
+    impersonationGrantId: string | null;
   };
 }
 
@@ -176,6 +177,7 @@ export async function resolveSession(academyId: string, token: string | undefine
       totpEnabled: Boolean(u.totpEnabledAt),
       requires2fa: requires2fa(u.role, settings['security.require2faRoles']),
       impersonatorId: s.impersonatorId,
+      impersonationGrantId: s.impersonationGrantId,
     },
   };
 }

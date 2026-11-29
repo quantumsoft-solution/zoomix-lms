@@ -47,3 +47,16 @@ export async function setLocalePreferenceAction(locale: 'ar' | 'en') {
   const s = await getSession();
   if (s) await tenantDb(s.user.academyId).user.update({ where: { id: s.user.id }, data: { locale: l } });
 }
+
+/** "End now" on the support-session banner (docs/15 §5). */
+export async function endSupportAction(locale: string) {
+  const l = loc.parse(locale);
+  const tenant = await requireTenant();
+  const s = await getSession();
+  if (s?.user.impersonationGrantId) {
+    const { endImpersonation } = await import('@/server/platform/support');
+    await endImpersonation(tenant.id, s.user.impersonationGrantId);
+  }
+  await clearSessionCookie();
+  redirect(`/${l}/login`);
+}

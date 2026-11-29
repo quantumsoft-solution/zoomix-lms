@@ -10,7 +10,16 @@ for (const line of fs.readFileSync('.env', 'utf8').split('\n')) {
 
 test.describe.configure({ mode: 'serial' });
 
+/** Free seats taken by earlier e2e runs (test-created students only) so registration journeys stay repeatable. */
+async function freeE2eSeats() {
+  const { rootPrisma, tenantDb } = await import('../../src/server/db/prisma');
+  const academy = await rootPrisma.academy.findUniqueOrThrow({ where: { slug: 'zoomix' } });
+  await tenantDb(academy.id).enrollment.updateMany({ where: { status: 'ACTIVE', group: { code: 'G-GD1-NC-07' }, student: { OR: [{ nameAr: 'ليلى سمير' }, { nameAr: { startsWith: 'سلمى اختبار' } }] } }, data: { status: 'WITHDRAWN' } });
+}
+
+
 test('J-R1: walk-in registration with installments, discount and first payment in < 5 minutes', async ({ page }) => {
+  await freeE2eSeats();
   const t0 = Date.now();
   await loginAs(page, 'reception.nc@zoomix.academy');
   await page.goto(`${BASE()}/ar/app/reception/register`);

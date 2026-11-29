@@ -9,6 +9,7 @@ import { THEME_COOKIE } from '@/server/auth/constants';
 import { AppShell } from '@/components/shell/app-shell';
 import { StepUpProvider } from '@/components/forms/use-action';
 import { navBadges } from '@/server/services/badges';
+import { supportGrant } from '@/server/platform/support';
 
 export default async function AppLayout({ children, params }: { children: ReactNode; params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -27,6 +28,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
     navBadges(ctx),
   ]);
   const branchId = await getBranchFilter(user);
+  const grant = user.impersonatorId ? await supportGrant(user.impersonationGrantId) : null;
   const dark = (await cookies()).get(THEME_COOKIE)?.value === 'dark';
   const homeKey = user.role === 'STUDENT' ? 'home' : user.role === 'INSTRUCTOR' ? 'today' : 'dashboard';
 
@@ -44,7 +46,7 @@ export default async function AppLayout({ children, params }: { children: ReactN
         dark,
       }}
       bottomTabs={bottomTabsFor(user.role, locale)}
-      impersonation={user.impersonatorId ? { active: true } : null}
+      impersonation={user.impersonatorId ? { active: true, endsAt: grant?.expiresAt.toISOString() ?? null } : null}
     >
       <StepUpProvider needsCode={user.totpEnabled}>{children}</StepUpProvider>
     </AppShell>

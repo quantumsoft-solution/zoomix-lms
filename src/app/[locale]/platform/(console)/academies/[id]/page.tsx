@@ -7,18 +7,19 @@ import { GraduationCap, Building2, Users, Layers } from 'lucide-react';
 import { requirePlatform } from '@/server/platform/guard';
 import { academyUsage, listAcademies } from '@/server/platform/academies';
 import { formatDate } from '@/lib/format';
-import { InviteAdminForm, PlanForm, StatusForm } from '../../../forms';
+import { ExportForm, InviteAdminForm, OpenSupportSessions, PlanForm, StatusForm, SupportForm } from '../../../forms';
+import { listAcademyAdmins, openGrantsOf } from '@/server/platform/support';
 
 const NEXT = { ONBOARDING: ['ACTIVE', 'SUSPENDED', 'PENDING_DELETION'], ACTIVE: ['SUSPENDED', 'PENDING_DELETION'], SUSPENDED: ['ACTIVE', 'PENDING_DELETION'], PENDING_DELETION: ['ACTIVE'], DELETED: [] } as const;
 
 export default async function AcademyDetail({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  await requirePlatform(locale);
+  const session = await requirePlatform(locale);
   const t = await getTranslations();
   const a = (await listAcademies()).find((x) => x.id === id);
   if (!a) notFound();
-  const u = await academyUsage(a.id);
+  const [u, admins, grants] = await Promise.all([academyUsage(a.id), listAcademyAdmins(a.id), openGrantsOf(session.user.id)]);
   return (
     <>
       <PageHeader title={locale === 'ar' ? a.nameAr : a.nameEn} description={a.slug} actions={<Chip tone={a.status === 'ACTIVE' ? 'success' : 'warning'}>{t(`platform.status.${a.status}`)}</Chip>} />
@@ -33,6 +34,8 @@ export default async function AcademyDetail({ params }: { params: Promise<{ loca
         <Card><CardHeader title={t('platform.plan')} /><PlanForm academyId={a.id} plan={a} /></Card>
         <Card><CardHeader title={t('common.status')} /><StatusForm academyId={a.id} options={[...NEXT[a.status]]} /></Card>
         <Card className="xl:col-span-2"><CardHeader title={t('platform.inviteAdmin')} /><InviteAdminForm academyId={a.id} /></Card>
+        {a.status === 'ACTIVE' || a.status === 'ONBOARDING' ? <Card><CardHeader title={t('platform.support.title')} sub={t('platform.support.sub')} /><OpenSupportSessions grants={grants.filter((g) => g.academyId === a.id).map((g) => ({ id: g.id, expiresAt: g.expiresAt.toISOString() }))} /><SupportForm academyId={a.id} admins={admins.map((x) => ({ id: x.id, label: `${(locale === 'ar' ? x.staffProfile?.nameAr : x.staffProfile?.nameEn) ?? ''} · ${x.email ?? ''}` }))} /></Card> : null}
+        {a.status !== 'DELETED' ? <Card><CardHeader title={t('platform.export.title')} /><ExportForm academyId={a.id} /></Card> : null}
       </div>
     </>
   );

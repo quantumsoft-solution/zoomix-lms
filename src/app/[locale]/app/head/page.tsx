@@ -1,10 +1,10 @@
 import { setRequestLocale } from 'next-intl/server';
-import { guardArea } from '@/server/area';
-import { RoleHome } from '@/components/pages/role-home';
+import { guardPage } from '@/server/area';
+import { HeadDashboard } from '@/components/completion/dashboards';
 
-export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const { user, tenant } = await guardArea(locale, 'head');
-  return <RoleHome user={user} tenant={tenant} locale={locale} phase={4} />;
+  const { ctx } = await guardPage(locale, 'head', 'content', 'approve');
+  return <HeadDashboard ctx={ctx} locale={locale} base={`/${locale}/app/head`} />;
 }

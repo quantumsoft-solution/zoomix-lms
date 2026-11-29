@@ -1549,6 +1549,9 @@ model ImpersonationGrant {
   startedAt      DateTime  @default(now())
   expiresAt      DateTime
   endedAt        DateTime?
+  handoffHash    String?   @unique // sha256 of the single-use entry code (≤ 2 min)
+  handoffUsedAt  DateTime?
+  endNotified    Boolean   @default(false)
 
   @@index([academyId, startedAt])
 }
@@ -1684,4 +1687,17 @@ model StoredObject {
   createdAt   DateTime @default(now())
 
   @@index([academyId, createdAt])
+}
+
+/// Materialized dashboard aggregates (docs/13: dashboards never scan raw tables). branchKey = branch id or 'ALL'.
+model DailyStat {
+  academyId  String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id         String   @id @default(cuid())
+  day        DateTime @db.Date
+  branchKey  String
+  metrics    Json
+  computedAt DateTime @default(now())
+
+  @@unique([academyId, day, branchKey])
+  @@index([academyId, day])
 }

@@ -13,7 +13,7 @@ export interface RequestMeta {
 export interface TenantCtx<U extends SessionUser | null = SessionUser | null> {
   academyId: string;
   db: TenantDb;
-  tx: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+  tx: <T>(fn: (tx: Tx) => Promise<T>, opts?: { timeout?: number }) => Promise<T>;
   user: U;
   meta: RequestMeta;
 }
@@ -25,7 +25,7 @@ export function makeCtx<U extends SessionUser | null>(academyId: string, user: U
   return {
     academyId,
     db: tenantDb(academyId),
-    tx: (fn) => tenantTx(academyId, fn),
+    tx: (fn, opts) => tenantTx(academyId, fn, opts),
     user,
     meta,
   };

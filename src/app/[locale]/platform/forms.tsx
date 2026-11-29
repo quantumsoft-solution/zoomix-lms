@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
-import { createAcademyAction, inviteAdminAction, platform2faAction, platformLoginAction, setStatusAction, updatePlanAction } from './actions';
+import { createAcademyAction, inviteAdminAction, platform2faAction, platformLoginAction, requestExportAction, setStatusAction, startSupportAction, updatePlanAction, endSupportFromConsoleAction } from './actions';
 
 export function PlatformLoginForm() {
   const t = useTranslations('auth');
@@ -144,5 +144,60 @@ export function InviteAdminForm({ academyId }: { academyId: string }) {
       <Field label={t('common.nameEn')} htmlFor="i-en"><Input id="i-en" name="nameEn" dir="ltr" required /></Field>
       <div className="sm:col-span-3 flex justify-end"><Button type="submit" disabled={pending}>{t('platform.inviteAdmin')}</Button></div>
     </form>
+  );
+}
+
+export function SupportForm({ academyId, admins }: { academyId: string; admins: { id: string; label: string }[] }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const { run, pending } = useRun();
+  const [link, setLink] = React.useState<string | null>(null);
+  if (!admins.length) return <p className="text-muted">{t('platform.support.noAdmins')}</p>;
+  return (
+    <form
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const r = await run(startSupportAction({ academyId, targetUserId: fd.get('target'), reason: fd.get('reason'), minutes: num(fd, 'minutes'), code: fd.get('code'), locale }), t('platform.support.started'));
+        if (r.ok) setLink((r.data as { url: string }).url);
+      }}
+    >
+      <Field label={t('platform.support.target')} htmlFor="sp-target"><select id="sp-target" name="target" className="h-10 rounded-md border border-border-strong bg-surface px-3">{admins.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select></Field>
+      <Field label={t('platform.support.minutes')} htmlFor="sp-min"><Input id="sp-min" name="minutes" type="number" min={5} max={60} defaultValue={30} dir="ltr" /></Field>
+      <Field label={t('common.reason')} htmlFor="sp-reason" required className="sm:col-span-2"><Textarea id="sp-reason" name="reason" required minLength={10} className="min-h-14" /></Field>
+      <Field label={t('platform.confirmCode')} htmlFor="sp-code" required><Input id="sp-code" name="code" inputMode="numeric" dir="ltr" maxLength={6} required /></Field>
+      <div className="flex items-end"><Button type="submit" variant="danger" disabled={pending}>{t('platform.support.start')}</Button></div>
+      {link ? <a href={link} target="_blank" rel="noopener noreferrer" className="sm:col-span-2 text-primary-600 font-semibold underline">{t('platform.support.open')}</a> : null}
+    </form>
+  );
+}
+
+export function ExportForm({ academyId }: { academyId: string }) {
+  const t = useTranslations();
+  const { run, pending } = useRun();
+  const [code, setCode] = React.useState('');
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <Field label={t('platform.confirmCode')} htmlFor="ex-code"><Input id="ex-code" value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" dir="ltr" maxLength={6} /></Field>
+      <Button disabled={pending || code.length !== 6} onClick={() => run(requestExportAction({ academyId, code }), t('platform.export.requested'))}>{t('platform.export.request')}</Button>
+      <p className="text-caption text-muted basis-full">{t('platform.export.note')}</p>
+    </div>
+  );
+}
+
+export function OpenSupportSessions({ grants }: { grants: { id: string; expiresAt: string }[] }) {
+  const t = useTranslations();
+  const { run, pending } = useRun();
+  if (!grants.length) return null;
+  return (
+    <ul className="flex flex-col gap-2 mb-3">
+      {grants.map((g) => (
+        <li key={g.id} className="flex items-center gap-3 bg-danger-bg text-danger rounded-md px-3 py-2 text-small font-medium">
+          <span className="flex-1">{t('platform.support.active', { time: new Date(g.expiresAt).toLocaleTimeString() })}</span>
+          <Button size="sm" variant="danger" disabled={pending} onClick={() => run(endSupportFromConsoleAction({ grantId: g.id }), t('platform.support.ended'))}>{t('shell.endSupport')}</Button>
+        </li>
+      ))}
+    </ul>
   );
 }

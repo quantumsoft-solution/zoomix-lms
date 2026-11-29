@@ -17,6 +17,11 @@ async function main() {
   await import('../services/users-import');
   await import('../services/audit-log');
   await import('../services/payments');
+  await import('../services/stats');
+  await import('../services/kpis');
+  await import('../services/reports');
+  await import('../services/certificates');
+  await import('../platform/tenant-data');
   const { rootPrisma } = await import('../db/prisma');
   const { log } = await import('../observability/logger');
   const boss = await getBoss();

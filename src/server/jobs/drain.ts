@@ -12,6 +12,11 @@ async function registerAll() {
   await import('../services/users-import');
   await import('../services/audit-log');
   await import('../services/payments');
+  await import('../services/stats');
+  await import('../services/kpis');
+  await import('../services/reports');
+  await import('../services/certificates');
+  await import('../platform/tenant-data');
   registered = true;
 }
 
@@ -49,10 +54,17 @@ export async function enqueueRelays() {
   const academies = await rootPrisma.academy.findMany({ where: { status: { in: ['ACTIVE', 'ONBOARDING', 'SUSPENDED'] } }, select: { id: true }, take: 1000 });
   const win = Math.floor(Date.now() / 30_000);
   const day = new Date().toISOString().slice(0, 10);
+  // support-session auto-expiry notifications + purges whose 30-day grace ended (docs/15 §5, §8)
+  const { sweepExpiredGrants } = await import('../platform/support');
+  const { enqueueDuePurges } = await import('../platform/tenant-data');
+  await sweepExpiredGrants().catch((e) => log.warn('support.sweep_failed', { err: String(e) }));
+  await enqueueDuePurges().catch((e) => log.warn('purge.enqueue_failed', { err: String(e) }));
   for (const a of academies) {
     await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
     // daily finance job (overdue + reminders) — once per academy per day (docs/05 M12)
     await enqueue('finance.daily', { academyId: a.id }, { singletonKey: `finance:${a.id}:${day}` });
+    // stats + certificate eligibility + survey rounds (docs/05 M13/M17, docs/13 dashboards)
+    await enqueue('academy.daily', { academyId: a.id }, { singletonKey: `academy:${a.id}:${day}` });
   }
 }
 

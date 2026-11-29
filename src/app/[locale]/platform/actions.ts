@@ -6,6 +6,8 @@ import { assertPlatformHost, getPlatformSession, setPlatformCookie } from '@/ser
 import { completePlatform2fa, platformLogin, platformLogout, PLATFORM_COOKIE, verifyPlatformTotp } from '@/server/platform/auth';
 import { createAcademy, inviteFirstAdmin, setAcademyStatus, updatePlan } from '@/server/platform/academies';
 import { DomainError } from '@/server/core/errors';
+import { endImpersonation, openGrantsOf, startImpersonation } from '@/server/platform/support';
+import { requestTenantExport } from '@/server/platform/tenant-data';
 import { log } from '@/server/observability/logger';
 
 type R<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
@@ -88,4 +90,45 @@ export async function inviteAdminAction(raw: unknown) {
   const port = (h.get('host') ?? '').split(':')[1];
   const appBase = `${proto}://{slug}.${process.env.PLATFORM_BASE_DOMAIN ?? 'localhost'}${port ? `:${port}` : ''}`;
   return platformMutation((actor, m) => inviteFirstAdmin(actor, p.data.academyId, p.data, appBase, m));
+}
+
+/** Academy app origin for a slug: path mode (APP_URL) or subdomain mode. */
+async function academyOrigin(slug: string) {
+  if (process.env.SINGLE_TENANT_SLUG === slug && process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  const h = await headers();
+  const proto = process.env.NODE_ENV === 'production' ? 'https' : 'http';
+  const port = (h.get('host') ?? '').split(':')[1];
+  return `${proto}://${slug}.${process.env.PLATFORM_BASE_DOMAIN ?? 'localhost'}${port ? `:${port}` : ''}`;
+}
+
+/** Support session (docs/15 §5): TOTP step-up inside startImpersonation; returns the single-use entry URL. */
+export async function startSupportAction(raw: unknown) {
+  const p = z.object({ academyId: z.string().max(40), targetUserId: z.string().max(40), reason: z.string().trim().min(10).max(500), minutes: z.coerce.number().int().min(5).max(60), code: z.string().regex(/^\d{6}$/), locale: loc }).safeParse(raw);
+  if (!p.success) return { ok: false, error: 'validation' } as R;
+  return platformMutation(async (actor, m) => {
+    const r = await startImpersonation(actor, p.data, m);
+    return { url: `${await academyOrigin(r.slug)}/api/support/enter?${new URLSearchParams({ code: r.code, locale: p.data.locale })}`, expiresAt: r.expiresAt.toISOString() };
+  });
+}
+
+/** Full academy export on request (docs/15 §8): built in tenant context; only the academy's Admins can download. */
+export async function requestExportAction(raw: unknown) {
+  const p = z.object({ academyId: z.string().max(40), code: z.string().regex(/^\d{6}$/) }).safeParse(raw);
+  if (!p.success) return { ok: false, error: 'validation' } as R;
+  return platformMutation(async (actor, m) => {
+    const job = await requestTenantExport(actor, p.data.academyId, m);
+    return { jobId: job.id };
+  }, p.data.code);
+}
+
+/** End one of the caller's own open support sessions from the console. */
+export async function endSupportFromConsoleAction(raw: unknown) {
+  const p = z.object({ grantId: z.string().max(40) }).safeParse(raw);
+  if (!p.success) return { ok: false, error: 'validation' } as R;
+  return platformMutation(async (actor) => {
+    const g = (await openGrantsOf(actor.id)).find((x) => x.id === p.data.grantId);
+    if (!g) throw new DomainError('notFound', {}, 404);
+    await endImpersonation(g.academyId, g.id);
+    return true;
+  });
 }

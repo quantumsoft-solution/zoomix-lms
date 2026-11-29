@@ -259,6 +259,10 @@ async function seedAcademy(
           await seedAcademic(tx, domain);
           added.push('content+assessments+grades+final-projects+messages');
         }
+        if (opts.full && (await tx.kpiDefinitionVersion.count()) === 0 && (await tx.group.count()) > 0) {
+          await seedCompletion(tx, existing.id, domain);
+          added.push('surveys+kpis+certificates+announcements+stats');
+        }
         return added;
       },
       { timeout: TX_TIMEOUT },
@@ -542,6 +546,7 @@ async function seedAcademy(
       await seedGroups(tx, A, domain);
       await seedOperations(tx, A);
       await seedAcademic(tx, domain);
+      await seedCompletion(tx, A, domain);
     }
       },
       { timeout: TX_TIMEOUT },
@@ -1135,6 +1140,95 @@ async function seedAcademic(tx: Tx, domain: string) {
       await tx.message.create({ data: { threadId: gt.id, senderId: ins, body: 'تذكير: موعد تسليم التكليف الثاني بعد 3 أيام. بالتوفيق للجميع!', sentAt: ago(0.8) } });
     }
   }
+}
+
+/**
+ * Phase 4 demo data (docs/11): survey rounds + responses, KPI definition v1 with a PUBLISHED previous-quarter
+ * cycle and the current OPEN cycle, certificates in every state (issued / handed over / nominated / eligible),
+ * announcements, and materialized dashboard stats.
+ */
+async function seedCompletion(tx: Tx, A: string, domain: string) {
+  const now = Date.now();
+  const day = 86400_000;
+  const head = await tx.user.findFirstOrThrow({ where: { email: `head@${domain}` } });
+  const manager = await tx.user.findFirstOrThrow({ where: { role: 'MANAGER' } });
+  const karim = await tx.user.findFirstOrThrow({ where: { email: `karim@${domain}` } });
+
+  // surveys: one round per running/completed group; ~70% respond (Mariam's open round stays unanswered)
+  const tpl = await tx.surveyTemplate.create({
+    data: {
+      title: 'تقييم المدرب — منتصف المستوى',
+      questions: [
+        { id: 'q1', type: 'RATING', textAr: 'وضوح الشرح', textEn: 'Clarity of explanation' },
+        { id: 'q2', type: 'RATING', textAr: 'الالتزام بالمواعيد', textEn: 'Punctuality' },
+        { id: 'q3', type: 'RATING', textAr: 'التفاعل مع الطلاب', textEn: 'Engagement with students' },
+        { id: 'q4', type: 'RATING', textAr: 'فائدة المحتوى', textEn: 'Usefulness of the content' },
+        { id: 'c', type: 'COMMENT', textAr: 'ملاحظات إضافية', textEn: 'Additional comments' },
+      ],
+    },
+  });
+  const groups = await tx.group.findMany({ where: { status: { in: ['RUNNING', 'COMPLETED'] } }, include: { enrollments: { include: { student: true } } }, orderBy: { code: 'asc' } });
+  const comments = ['شرح ممتاز وأمثلة عملية', 'أتمنى وقتًا أطول للتطبيق', 'المدرب متعاون جدًا', 'المحتوى مفيد ومنظم'];
+  for (const [gi, g] of groups.entries()) {
+    const open = g.status === 'RUNNING' && g.code === 'G-GD1-NC-07';
+    const r = await tx.surveyRound.create({ data: { templateId: tpl.id, groupId: g.id, opensAt: new Date(now - (open ? 2 : 40) * day), closesAt: new Date(now + (open ? 5 : -33) * day) } });
+    for (const [k, e] of g.enrollments.entries()) {
+      if (e.student.nameEn === 'Mariam Hassan' || (k + gi) % 10 >= 7) continue;
+      const base = 3 + ((k + gi) % 3); // 3..5
+      await tx.surveyResponse.create({ data: { roundId: r.id, studentId: e.studentId, submittedAt: new Date(r.opensAt.getTime() + day), answers: { q1: base, q2: Math.min(5, base + (k % 2)), q3: Math.max(2, base - (k % 2)), q4: base, ...(k % 3 === 0 ? { c: comments[k % comments.length] } : {}) } } });
+    }
+  }
+
+  // KPI definition v1 (default weights) + previous quarter (PUBLISHED) + current quarter (OPEN)
+  const { DEFAULT_WEIGHTS } = await import('../src/server/services/kpi-calc');
+  const { runCalculationTx } = await import('../src/server/services/kpis');
+  const def = await tx.kpiDefinitionVersion.create({ data: { version: 1, createdById: head.id, cycleType: 'QUARTERLY', indicators: Object.entries(DEFAULT_WEIGHTS).map(([key, weight]) => ({ key, weight })), activeFrom: new Date(now - 200 * day) } });
+  // demo cycles: the previous one covers the seeded history up to two weeks ago, the current one runs from there
+  const split = new Date(now - 14 * day);
+  const prev = await tx.kpiCycle.create({ data: { definitionVersionId: def.id, name: 'الدورة السابقة', startDate: new Date(now - 150 * day), endDate: new Date(split.getTime() - 1) } });
+  const cur = await tx.kpiCycle.create({ data: { definitionVersionId: def.id, name: 'الدورة الحالية', startDate: split, endDate: new Date(now + 76 * day) } });
+  await runCalculationTx(tx, A, prev.id);
+  for (const [i, r] of (await tx.kpiResult.findMany({ where: { cycleId: prev.id } })).entries()) {
+    const parts = { preparation: 18 + (i % 7), delivery: 17 + (i % 8), engagement: 16 + (i % 9), management: 19 + (i % 6) };
+    const scores = { ...(r.indicatorScores as Record<string, unknown>), headReview: { raw: parts.preparation + parts.delivery + parts.engagement + parts.management, normalized: parts.preparation + parts.delivery + parts.engagement + parts.management, weight: DEFAULT_WEIGHTS.headReview, sources: [], parts } };
+    await tx.kpiResult.update({ where: { id: r.id }, data: { indicatorScores: scores } });
+  }
+  await runCalculationTx(tx, A, prev.id); // re-total with the reviews
+  await tx.kpiCycle.update({ where: { id: prev.id }, data: { status: 'PUBLISHED', publishedAt: new Date(now - day) } });
+  await tx.kpiResult.updateMany({ where: { cycleId: prev.id }, data: { publishedAt: new Date(now - day) } });
+  await runCalculationTx(tx, A, cur.id);
+  await tx.kpiCycle.update({ where: { id: cur.id }, data: { status: 'OPEN' } });
+
+  // certificates from real eligibility: ~half issued (2 handed over), 4 nominated, the rest eligible
+  const { refreshEligibilityTx } = await import('../src/server/services/certificates');
+  await refreshEligibilityTx(tx, A);
+  const eligible = await tx.certificate.findMany({ where: { status: 'ELIGIBLE' }, include: { enrollment: { include: { student: true } } }, orderBy: { createdAt: 'asc' } });
+  const year = new Date(now).getUTCFullYear();
+  const issueN = Math.min(10, Math.max(0, eligible.length - 6));
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let seq = 0;
+  for (const [i, c] of eligible.entries()) {
+    if (i < issueN) {
+      seq++;
+      const code = Array.from({ length: 10 }, (_, k) => alphabet[(i * 7 + k * 13 + seq * 3) % alphabet.length]).join('');
+      await tx.certificate.update({ where: { id: c.id }, data: { status: i < 2 ? 'HANDED_OVER' : 'ISSUED', nominatedById: head.id, nominatedAt: new Date(now - 6 * day), approvedById: manager.id, approvedAt: new Date(now - 5 * day), issuedAt: new Date(now - 5 * day), number: `CERT-${year}-${String(seq).padStart(6, '0')}`, verificationCode: `${code}`, ...(i < 2 ? { handedOverAt: new Date(now - 2 * day), handedOverToName: c.enrollment.student.nameAr } : {}) } });
+    } else if (i < issueN + 4) {
+      await tx.certificate.update({ where: { id: c.id }, data: { status: 'NOMINATED', nominatedById: head.id, nominatedAt: new Date(now - day) } });
+    }
+  }
+  if (seq) await tx.certificateSequence.create({ data: { year, last: seq } });
+
+  // announcements
+  const nc = await tx.branch.findFirst({ where: { code: 'NC' } });
+  const g07 = await tx.group.findFirst({ where: { code: 'G-GD1-NC-07' } });
+  await tx.announcement.createMany({ data: [
+    { authorId: manager.id, title: 'إجازة رسمية يوم الخميس', body: 'تُغلق جميع الفروع يوم الخميس القادم بمناسبة العطلة الرسمية، وتُعوَّض الجلسات تلقائيًا.', audience: {}, pinned: true, publishAt: new Date(now - day) },
+    ...(nc ? [{ authorId: manager.id, title: 'تحديث مواعيد استقبال فرع مدينة نصر', body: 'يعمل الاستقبال من 10 صباحًا حتى 9 مساءً طوال أيام الأسبوع عدا الجمعة.', audience: { roles: ['STUDENT'], branchIds: [nc.id] }, publishAt: new Date(now - 3 * day) }] : []),
+    ...(g07 ? [{ authorId: karim.id, title: 'ورشة تطبيقية يوم السبت', body: 'ورشة اختيارية لمراجعة التكليف الثاني يوم السبت 6 مساءً في القاعة 2.', audience: { roles: ['STUDENT'], groupIds: [g07.id] }, publishAt: new Date(now - 0.5 * day) }] : []),
+  ] });
+
+  const { computeDailyStatsTx } = await import('../src/server/services/stats');
+  await computeDailyStatsTx(tx, A);
 }
 
 async function main() {

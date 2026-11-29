@@ -4,7 +4,7 @@
  * Driver: S3 (SeaweedFS in dev) or in-memory (tests).
  */
 import { randomUUID } from 'node:crypto';
-import { CreateBucketCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHmac } from 'node:crypto';
 import { CircuitBreaker, withTimeout } from '../reliability/timeout';
@@ -32,6 +32,9 @@ export interface StorageDriver {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   signedGetUrl(key: string, filename: string, ttlSeconds: number): Promise<string>;
   get(key: string): Promise<Buffer | null>;
+  /** Keys under a prefix (bounded). */
+  list(prefix: string, max?: number): Promise<string[]>;
+  deletePrefix(prefix: string): Promise<number>;
 }
 
 const breaker = new CircuitBreaker('storage');
@@ -65,6 +68,22 @@ class S3Driver implements StorageDriver {
     if (!r?.Body) return null;
     return Buffer.from(await r.Body.transformToByteArray());
   }
+  async list(prefix: string, max = 50_000) {
+    await this.ensure();
+    const keys: string[] = [];
+    let token: string | undefined;
+    do {
+      const r = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }));
+      for (const o of r.Contents ?? []) if (o.Key) keys.push(o.Key);
+      token = r.IsTruncated ? r.NextContinuationToken : undefined;
+    } while (token && keys.length < max);
+    return keys;
+  }
+  async deletePrefix(prefix: string) {
+    const keys = await this.list(prefix);
+    for (let i = 0; i < keys.length; i += 1000) await this.client.send(new DeleteObjectsCommand({ Bucket: this.bucket, Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }));
+    return keys.length;
+  }
   async signedGetUrl(key: string, filename: string, ttl: number) {
     await this.ensure();
     return getSignedUrl(
@@ -82,6 +101,14 @@ class MemoryDriver implements StorageDriver {
   }
   async get(key: string) {
     return this.files.get(key)?.body ?? null;
+  }
+  async list(prefix: string) {
+    return [...this.files.keys()].filter((k) => k.startsWith(prefix));
+  }
+  async deletePrefix(prefix: string) {
+    const ks = await this.list(prefix);
+    for (const k of ks) this.files.delete(k);
+    return ks.length;
   }
   async signedGetUrl(key: string, _f: string, ttl: number) {
     return `memory://${key}?ttl=${Math.min(ttl, SIGNED_URL_TTL_SECONDS)}`;
@@ -104,6 +131,12 @@ class DbDriver implements StorageDriver {
   async get(key: string) {
     const r = await this.db(key).storedObject.findFirst({ where: { key } });
     return r ? Buffer.from(r.data) : null;
+  }
+  async list(prefix: string, max = 50_000) {
+    return (await this.db(prefix).storedObject.findMany({ where: { key: { startsWith: prefix } }, select: { key: true }, take: max })).map((r) => r.key);
+  }
+  async deletePrefix(prefix: string) {
+    return (await this.db(prefix).storedObject.deleteMany({ where: { key: { startsWith: prefix } } })).count;
   }
   async signedGetUrl(key: string, filename: string, ttl: number) {
     const exp = Math.floor(Date.now() / 1000) + Math.min(ttl, SIGNED_URL_TTL_SECONDS);
@@ -129,4 +162,15 @@ export async function putTenantObject(academyId: string, key: string, body: Buff
 export async function signTenantUrl(academyId: string, key: string, filename: string) {
   assertTenantKey(academyId, key);
   return storage().signedGetUrl(key, filename, SIGNED_URL_TTL_SECONDS);
+}
+
+export async function listTenantObjects(academyId: string) {
+  return storage().list(`${academyId}/`);
+}
+export async function getTenantObject(academyId: string, key: string) {
+  assertTenantKey(academyId, key);
+  return storage().get(key);
+}
+export async function deleteTenantObjects(academyId: string) {
+  return storage().deletePrefix(`${academyId}/`);
 }

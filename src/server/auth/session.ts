@@ -27,6 +27,11 @@ export const requireUserCtx = cache(async (locale: string, opts: { allowPassword
   if (s.twoFactorPending && !opts.allowPending2fa) redirect(`/${locale}/two-factor`);
   if (s.user.mustChangePassword && !opts.allowPasswordChange) redirect(`/${locale}/change-password`);
   const ctx: UserCtx = makeCtx(tenant.id, s.user, await requestMeta());
+  // support sessions: every request is audited with the impersonator (docs/15 §5)
+  if (s.user.impersonatorId) {
+    const { audit } = await import('../audit/audit');
+    await audit(ctx.db, { actor: s.user, module: 'users', action: 'support.request', entityType: 'Page', entityId: (await headers()).get('x-pathname')?.slice(0, 190) ?? '-', meta: ctx.meta }).catch(() => {});
+  }
   return { user: s.user, ctx, session: s, tenant };
 });
 
