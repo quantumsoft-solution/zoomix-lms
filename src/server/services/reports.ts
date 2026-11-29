@@ -3,7 +3,7 @@
  * so a role only ever sees its own branch / supervised / own groups / self. Exports run as jobs (report.export),
  * written with formula-injection–safe cells (excel/sheet.ts `safeCell`), behind step-up.
  */
-import type { Prisma, Role } from '@prisma/client';
+import type { AttendanceStatus, Prisma, Role } from '@prisma/client';
 import type { UserCtx } from '../ctx';
 import { makeCtx } from '../ctx';
 import { tenantDb } from '../db/prisma';
@@ -16,7 +16,9 @@ import { buildWorkbook } from '../excel/sheet';
 import { makeKey, putTenantObject } from '../storage/storage';
 import { getSettings } from '../settings';
 import { log } from '../observability/logger';
-import { attendanceRate } from './attendance';
+import { limit } from '../security/rate-limit';
+import { DomainError } from '../core/errors';
+import { attendanceRate, attendanceRateFromCounts } from './attendance';
 import { weightedTotal, type SchemeComponent } from './grades';
 import { band } from './kpi-calc';
 
@@ -87,14 +89,30 @@ export async function runReport(ctx: UserCtx, key: ReportKey, f: ReportFilters):
   switch (key) {
     case 'attendance': {
       const groups = await ctx.db.group.findMany({ where: { AND: [scopeWhere(ctx.user, m, 'group'), groupFilter(f)] }, select: { id: true, code: true, level: { select: { sessionsCount: true } } }, take: 500 });
-      const marks = await ctx.db.attendance.findMany({ where: { AND: [scopeWhere(ctx.user, m, 'attendance'), { session: { groupId: { in: groups.map((g) => g.id) }, startAt: range(f) } }] }, select: { status: true, enrollmentId: true, enrollment: { select: { groupId: true, absenceExceeded: true } } }, take: MAX });
+      // DB-side aggregation (Phase 5 perf pass): counts per enrollment × status, then fold per group.
+      const agg = await ctx.db.attendance.groupBy({ by: ['enrollmentId', 'status'], where: { AND: [scopeWhere(ctx.user, m, 'attendance'), { session: { groupId: { in: groups.map((g) => g.id) }, startAt: range(f) } }] }, _count: { _all: true } });
+      const enrIds = [...new Set(agg.map((x) => x.enrollmentId))];
+      const enrs = enrIds.length ? await ctx.db.enrollment.findMany({ where: { id: { in: enrIds } }, select: { id: true, groupId: true, absenceExceeded: true }, take: enrIds.length }) : [];
+      const enrById = new Map(enrs.map((e) => [e.id, e]));
+      const per = new Map<string, { counts: Record<string, number>; over: Set<string> }>();
+      const excused = settings['attendance.excusedCountsAsPresent'];
+      for (const x of agg) {
+        const e = enrById.get(x.enrollmentId);
+        if (!e) continue;
+        const g = per.get(e.groupId) ?? per.set(e.groupId, { counts: {}, over: new Set() }).get(e.groupId)!;
+        g.counts[x.status] = (g.counts[x.status] ?? 0) + x._count._all;
+        if (e.absenceExceeded) g.over.add(e.id);
+      }
+      const asList = (c: Record<string, number>) => Object.entries(c).map(([status, n]) => ({ status: status as AttendanceStatus, n }));
+      const totals: Record<string, number> = {};
       const rows = groups.map((g) => {
-        const gm = marks.filter((x) => x.enrollment.groupId === g.id);
-        const rate = attendanceRate(gm, settings['attendance.excusedCountsAsPresent']);
-        const over = new Set(gm.filter((x) => x.enrollment.absenceExceeded).map((x) => x.enrollmentId)).size;
-        return { group: g.code, marks: gm.length, present: gm.filter((x) => x.status === 'PRESENT').length, late: gm.filter((x) => x.status === 'LATE').length, absent: gm.filter((x) => x.status === 'ABSENT').length, excused: gm.filter((x) => x.status === 'EXCUSED').length, rate: rate === null ? null : r2(rate * 100), overLimit: over };
+        const c = per.get(g.id)?.counts ?? {};
+        for (const [k, v] of Object.entries(c)) totals[k] = (totals[k] ?? 0) + v;
+        const rate = attendanceRateFromCounts(asList(c), excused);
+        const marks = Object.values(c).reduce((s2, v) => s2 + v, 0);
+        return { group: g.code, marks, present: c.PRESENT ?? 0, late: c.LATE ?? 0, absent: c.ABSENT ?? 0, excused: c.EXCUSED ?? 0, rate: rate === null ? null : r2(rate * 100), overLimit: per.get(g.id)?.over.size ?? 0 };
       }).filter((r) => r.marks > 0);
-      const all = attendanceRate(marks, settings['attendance.excusedCountsAsPresent']);
+      const all = attendanceRateFromCounts(asList(totals), excused);
       return { key, columns: ['group', 'marks', 'present', 'late', 'absent', 'excused', 'rate', 'overLimit'], rows, chart: { type: 'bar', x: 'group', series: ['rate'] }, summary: { rate: all === null ? null : r2(all * 100), overLimit: rows.reduce((s, r) => s + r.overLimit, 0) } };
     }
 
@@ -102,14 +120,17 @@ export async function runReport(ctx: UserCtx, key: ReportKey, f: ReportFilters):
       const groups = await ctx.db.group.findMany({ where: { AND: [scopeWhere(ctx.user, m, 'group'), groupFilter(f)] }, select: { id: true, code: true, gradeSchemeSnapshot: true, level: { select: { minFinalGradePercent: true } } }, take: 300 });
       const entries = await ctx.db.gradeEntry.findMany({ where: { AND: [scopeWhere(ctx.user, m, 'gradeEntry'), { status: 'APPROVED', groupId: { in: groups.map((g) => g.id) } }] }, select: { groupId: true, studentId: true, componentKey: true, scorePercent: true }, take: MAX });
       const dist = [0, 0, 0, 0, 0]; // <50, 50-59, 60-69, 70-84, 85+
+      const entriesByGroup = new Map<string, typeof entries>();
+      for (const e of entries) (entriesByGroup.get(e.groupId) ?? entriesByGroup.set(e.groupId, []).get(e.groupId)!).push(e);
       const rows = groups.map((g) => {
         const scheme = g.gradeSchemeSnapshot as unknown as SchemeComponent[];
+        const ge = entriesByGroup.get(g.id) ?? [];
         const byStudent = new Map<string, Record<string, number[]>>();
-        for (const e of entries) if (e.groupId === g.id) ((byStudent.get(e.studentId) ?? byStudent.set(e.studentId, {}).get(e.studentId)!)[e.componentKey] ??= []).push(e.scorePercent);
+        for (const e of ge) ((byStudent.get(e.studentId) ?? byStudent.set(e.studentId, {}).get(e.studentId)!)[e.componentKey] ??= []).push(e.scorePercent);
         const totals = [...byStudent.values()].map((c) => weightedTotal(scheme, c).total).filter((x): x is number => x !== null);
         for (const t of totals) dist[t < 50 ? 0 : t < 60 ? 1 : t < 70 ? 2 : t < 85 ? 3 : 4]++;
         const comp = Object.fromEntries(scheme.map((c) => {
-          const xs = entries.filter((e) => e.groupId === g.id && e.componentKey === c.key).map((e) => e.scorePercent);
+          const xs = ge.filter((e) => e.componentKey === c.key).map((e) => e.scorePercent);
           return [`c_${c.key}`, xs.length ? r2(xs.reduce((s, x) => s + x, 0) / xs.length) : null];
         }));
         return { group: g.code, students: totals.length, avg: totals.length ? r2(totals.reduce((s, x) => s + x, 0) / totals.length) : null, passRate: pct(totals.filter((t) => t >= g.level.minFinalGradePercent).length, totals.length), ...comp };
@@ -156,11 +177,15 @@ export async function runReport(ctx: UserCtx, key: ReportKey, f: ReportFilters):
       const staff = await ctx.db.user.findMany({ where: { id: { in: [...new Set(pays.map((p) => p.recordedById))] } }, select: { id: true, email: true, staffProfile: { select: { nameAr: true } } }, take: 200 });
       const nameOf = (id: string) => { const u = staff.find((x) => x.id === id); return u?.staffProfile?.nameAr ?? u?.email ?? ''; };
       const tz = settings['academy.timezone'];
-      const dayOf = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
-      const keyOf = (p: (typeof pays)[number]) => `${dayOf(p.paidAt)}|${nameOf(p.recordedById)}`;
-      const keys = [...new Set(pays.map(keyOf))].sort().reverse();
+      const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+      const byKey = new Map<string, typeof pays>();
+      for (const p of pays) {
+        const k = `${dayFmt.format(p.paidAt)}|${nameOf(p.recordedById)}`;
+        byKey.set(k, [...(byKey.get(k) ?? []), p]);
+      }
+      const keys = [...byKey.keys()].sort().reverse();
       const rows = keys.map((k) => {
-        const ps = pays.filter((p) => keyOf(p) === k);
+        const ps = byKey.get(k)!;
         const [day, by] = k.split('|');
         const per = (mm: string) => ps.filter((p) => p.method === mm).reduce((s, p) => s + p.amount, 0);
         return { day, receptionist: by, CASH: per('CASH'), BANK_TRANSFER: per('BANK_TRANSFER'), WALLET: per('WALLET'), CARD_POS: per('CARD_POS'), OTHER: per('OTHER'), total: ps.reduce((s, p) => s + p.amount, 0), count: ps.length };
@@ -189,10 +214,10 @@ export async function runReport(ctx: UserCtx, key: ReportKey, f: ReportFilters):
           ctx.db.enrollment.count({ where: { status: 'ACTIVE', group: { branchId: b.id } } }),
           ctx.db.payment.aggregate({ where: { branchId: b.id, voidedAt: null, paidAt: rg }, _sum: { amount: true } }),
           ctx.db.group.findMany({ where: { branchId: b.id, status: { in: ['OPEN', 'RUNNING'] } }, select: { capacity: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } }, take: 500 }),
-          ctx.db.attendance.findMany({ where: { session: { group: { branchId: b.id }, startAt: rg } }, select: { status: true }, take: MAX }),
+          ctx.db.attendance.groupBy({ by: ['status'], where: { session: { group: { branchId: b.id }, startAt: rg } }, _count: { _all: true } }),
           cycle ? ctx.db.kpiResult.aggregate({ where: { cycleId: cycle.id, instructor: { instructedGroups: { some: { branchId: b.id } } } }, _avg: { totalScore: true } }) : Promise.resolve(null),
         ]);
-        const rate = attendanceRate(marks, settings['attendance.excusedCountsAsPresent']);
+        const rate = attendanceRateFromCounts(marks.map((x) => ({ status: x.status, n: x._count._all })), settings['attendance.excusedCountsAsPresent']);
         rows.push({ branch: b.nameAr, branchEn: b.nameEn, students, revenue: revenue._sum.amount ?? 0, occupancy: pct(groups.reduce((s, g) => s + g._count.enrollments, 0), groups.reduce((s, g) => s + g.capacity, 0)), attendance: rate === null ? null : r2(rate * 100), avgKpi: kpis?._avg.totalScore != null ? r2(kpis._avg.totalScore) : null });
       }
       return { key, columns: ['branch', 'students', 'revenue', 'occupancy', 'attendance', 'avgKpi'], rows, chart: { type: 'bar', x: 'branch', series: ['occupancy', 'attendance'] }, summary: {} };
@@ -266,6 +291,7 @@ export async function runReport(ctx: UserCtx, key: ReportKey, f: ReportFilters):
 export async function startReportExport(ctx: UserCtx, key: ReportKey, f: ReportFilters) {
   assertCan(ctx.user, 'reports', 'export');
   if (!reportsFor(ctx.user).includes(key)) throw new NotFoundError();
+  if ((await limit(ctx.academyId, 'export', ctx.user.id)).limited) throw new DomainError('rateLimited', {}, 429);
   const job = await startTrackedJob(ctx.academyId, 'report.export', ctx.user.id, { key, filters: f } as unknown as Prisma.InputJsonValue);
   await audit(ctx.db, { actor: ctx.user, module: 'reports', action: 'report.export', entityType: 'BackgroundJob', entityId: job.id, after: { key, filters: f }, meta: ctx.meta });
   log.security('export.started', { academyId: ctx.academyId, userId: ctx.user.id, kind: `report:${key}` });

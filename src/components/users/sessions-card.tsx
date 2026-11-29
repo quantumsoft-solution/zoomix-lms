@@ -16,7 +16,7 @@ function device(ua: string | null) {
   return [br, os].filter(Boolean).join(' · ') || null;
 }
 
-export function SessionsCard({ sessions }: { sessions: S[] }) {
+export function SessionsCard({ sessions, now }: { sessions: S[]; now: Date }) {
   const t = useTranslations('profile');
   const f = useFormatter();
   const toast = useToast();
@@ -32,7 +32,7 @@ export function SessionsCard({ sessions }: { sessions: S[] }) {
               <div className="flex-1 min-w-0">
                 <b className="block font-semibold truncate">{device(s.userAgent) ?? t('unknownDevice')}</b>
                 <span className="text-caption text-muted">
-                  {t('lastSeen')}: {f.relativeTime(new Date(s.lastSeenAt))} {s.ip ? <bdi dir="ltr">· {s.ip}</bdi> : null}
+                  {t('lastSeen')}: {f.relativeTime(new Date(s.lastSeenAt), now)} {s.ip ? <bdi dir="ltr">· {s.ip}</bdi> : null}
                 </span>
               </div>
               {s.current ? <Chip tone="success">{t('thisDevice')}</Chip> : null}

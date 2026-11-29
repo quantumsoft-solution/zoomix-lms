@@ -19,6 +19,24 @@ import { releaseOnSessionTx } from './content';
 export const OWNS = ['attendance', 'enrollment'] as const;
 
 /** Pure: attendance rate in [0,1] or null when nothing counts. */
+/** Same rule as attendanceRate, from DB `groupBy` counts (reports/dashboards at scale — Phase 5). */
+export function attendanceRateFromCounts(counts: { status: AttendanceStatus; n: number }[], excusedCountsAsPresent = false): number | null {
+  let present = 0;
+  let total = 0;
+  for (const c of counts) {
+    if (c.status === 'EXCUSED') {
+      if (excusedCountsAsPresent) {
+        present += c.n;
+        total += c.n;
+      }
+      continue;
+    }
+    total += c.n;
+    if (c.status === 'PRESENT' || c.status === 'LATE') present += c.n;
+  }
+  return total ? present / total : null;
+}
+
 export function attendanceRate(marks: { status: AttendanceStatus }[], excusedCountsAsPresent = false): number | null {
   let present = 0;
   let total = 0;

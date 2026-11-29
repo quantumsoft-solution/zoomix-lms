@@ -13,26 +13,36 @@ import { assertTransition, SESSION } from '../state/machines';
 import { notify } from './notifications';
 import { bookRoomTx, cancelSessionTx, createMakeupTx, setSessionLinksTx } from './groups';
 
-export async function calendar(ctx: UserCtx, f: { from: Date; to: Date; groupId?: string; roomId?: string; branchId?: string; instructorId?: string }) {
+type CalendarFilter = { from: Date; to: Date; groupId?: string; roomId?: string; branchId?: string; instructorId?: string };
+
+function calendarWhere(ctx: UserCtx, f: CalendarFilter) {
   assertCan(ctx.user, 'schedule', 'view');
   if (f.to.getTime() - f.from.getTime() > 62 * 86400_000) throw new DomainError('validation'); // bounded window
+  return {
+    AND: [
+      scopeWhere(ctx.user, 'schedule', 'session'),
+      { startAt: { lt: f.to }, endAt: { gt: f.from } },
+      f.groupId ? { groupId: f.groupId } : {},
+      f.roomId ? { roomId: f.roomId } : {},
+      f.branchId ? { group: { branchId: f.branchId } } : {},
+      f.instructorId ? { instructorId: f.instructorId } : {},
+    ],
+  };
+}
+
+/** Light pass (ids + times) so large week views fetch details only for the rows they render (Phase 5). */
+export async function calendarIndex(ctx: UserCtx, f: CalendarFilter) {
+  return ctx.db.session.findMany({ where: calendarWhere(ctx, f), select: { id: true, startAt: true }, orderBy: { startAt: 'asc' }, take: 2000 });
+}
+
+export async function calendar(ctx: UserCtx, f: CalendarFilter & { ids?: string[] }) {
   return ctx.db.session.findMany({
-    where: {
-      AND: [
-        scopeWhere(ctx.user, 'schedule', 'session'),
-        { startAt: { lt: f.to }, endAt: { gt: f.from } },
-        f.groupId ? { groupId: f.groupId } : {},
-        f.roomId ? { roomId: f.roomId } : {},
-        f.branchId ? { group: { branchId: f.branchId } } : {},
-        f.instructorId ? { instructorId: f.instructorId } : {},
-      ],
-    },
+    where: f.ids ? { AND: [calendarWhere(ctx, f), { id: { in: f.ids } }] } : calendarWhere(ctx, f),
     include: {
       group: { select: { id: true, code: true, deliveryMode: true, branchId: true, branch: { select: { nameAr: true, nameEn: true } }, level: { select: { nameAr: true, nameEn: true, program: { select: { nameAr: true, nameEn: true } } } } } },
       room: { select: { id: true, name: true, nameEn: true } },
       instructor: { select: { instructorProfile: { select: { nameAr: true, nameEn: true } } } },
       sessionPlan: { select: { titleAr: true, titleEn: true } },
-      _count: { select: { attendance: true } },
     },
     orderBy: { startAt: 'asc' },
     take: 1000,

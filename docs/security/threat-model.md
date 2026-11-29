@@ -120,3 +120,16 @@
 | — | Deletion leaves data behind / deletes too much | Purge only when PENDING_DELETION + grace elapsed; FK-ordered delete in tenant context; other academies untouched | purge test |
 
 **Residual / follow-ups:** the tenant AuditLog is retained after a purge (D53) and is removed by an ops runbook step (Phase 5/6 `ops/` docs). Support-session expiry notifications depend on the cron/drain cadence (Vercel cron is daily, plus after-action drains).
+
+## Phase 5 — Launch readiness (data migration, performance, accessibility)
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| T | Bulk import writes wrong or out-of-scope data | Admin-only; validate every row first (no writes) → explicit confirm → job. Each row goes through the owning service (`createGroup`, `register`) with scope, capacity, conflicts and audit; per-row idempotency keys | `tests/services/migration.test.ts`, e2e migration spec |
+| T | Malicious spreadsheet (formula / macro / zip bomb) | `.xlsx` magic bytes, 5 MB cap, formula cells rejected, row caps (500 groups / 5000 balances), values read as text | migration test (formula + non-xlsx) |
+| E | Another academy's admin confirms a validated batch | Job lookup is tenant-scoped (RLS) + creator-bound + kind-bound | migration test (cross-academy → notFound) |
+| D | Upload / export / support-session abuse | New limits wired: `upload` on migration validate, `export` on report and academy exports (per user), `impersonate` per platform operator | `tests/services/limits.test.ts` |
+| D | Large academies slow every page | Week view: index-first fetch, details only for rendered rows (≤ 25/day + "show all"); reports aggregate in the DB (`groupBy`) and render ≤ 200 rows / 40 chart bars; dashboard stats stale-while-revalidate (no inline recompute); Intl formatter cache | `e2e/perf/phase5-budgets.spec.ts` on the large seed |
+| I | Secrets in perf artifacts | `seed-large` refuses non-`*_perf` DBs; k6 cookies go to `reports/` (gitignored, 0600); perf TOTP file outside the repo | gitleaks clean |
+| — | Inaccessible UI excludes users | axe WCAG 2 A/AA crawl of every role screen at 1440 and 360 px; AA color tokens (D56) | `e2e/journeys/phase5-regression.spec.ts` |
+
+**Residual:** full 5k-VU k6 peak needs a horizontally scaled staging environment (Phase 6). The client i18n bundle ships every namespace, about 48 KB uncompressed per page. Trimming it to the client namespaces is a follow-up.

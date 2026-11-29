@@ -8,8 +8,9 @@ import type { UserCtx } from '../ctx';
 import type { Tx } from '../db/prisma';
 import { tenantTx } from '../db/prisma';
 import { handlers } from '../jobs/handlers';
+import { enqueue } from '../jobs/enqueue';
 import { getSettings } from '../settings';
-import { attendanceRate } from './attendance';
+import { attendanceRateFromCounts } from './attendance';
 import { refreshEligibilityTx } from './certificates';
 import { autoRoundsTx } from './surveys';
 
@@ -49,14 +50,14 @@ async function metricsFor(tx: Tx, academyId: string, branchId: string | null): P
     tx.installment.aggregate({ where: { dueDate: { gte: monthStart, lt: monthEnd }, ...planB }, _sum: { amount: true } }),
     tx.installment.findMany({ where: { dueDate: { lt: now }, status: { in: ['OVERDUE', 'PARTIAL', 'PENDING'] }, ...planB }, select: { amount: true, paidAmount: true }, take: 50000 }),
     tx.group.findMany({ where: { status: { in: ['OPEN', 'RUNNING'] }, deletedAt: null, ...gB }, select: { code: true, capacity: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } }, take: 2000 }),
-    tx.attendance.findMany({ where: { session: { startAt: { gte: d30 }, group: gB } }, select: { status: true }, take: 100000 }),
+    tx.attendance.groupBy({ by: ['status'], where: { session: { startAt: { gte: d30 }, group: gB } }, _count: { _all: true } }),
     tx.certificate.count({ where: { status: 'NOMINATED', enrollment: enrB } }),
     tx.feePlan.count({ where: { discountStatus: 'PENDING', enrollment: enrB } }),
   ]);
   const open = overdue.filter((i) => i.amount > i.paidAmount);
   const cap = groups.reduce((s, g) => s + g.capacity, 0);
   const enrolled = groups.reduce((s, g) => s + g._count.enrollments, 0);
-  const rate = attendanceRate(marks, settings['attendance.excusedCountsAsPresent']);
+  const rate = attendanceRateFromCounts(marks.map((x) => ({ status: x.status, n: x._count._all })), settings['attendance.excusedCountsAsPresent']);
   const m: Metrics = {
     activeStudents: active,
     newRegistrations30: regs,
@@ -97,9 +98,14 @@ export async function computeDailyStatsTx(tx: Tx, academyId: string) {
 /** Read the latest stats (refresh lazily if stale). Callers must already be authorized for the dashboard. */
 export async function dashboardStats(ctx: UserCtx, branchKey = 'ALL') {
   let row = await ctx.db.dailyStat.findFirst({ where: { branchKey }, orderBy: { day: 'desc' } });
-  if (!row || Date.now() - row.computedAt.getTime() > STALE_MS) {
+  if (!row) {
+    // first view ever: compute inline once
     await ctx.tx((tx) => computeDailyStatsTx(tx, ctx.academyId), { timeout: 60_000 });
     row = await ctx.db.dailyStat.findFirst({ where: { branchKey }, orderBy: { day: 'desc' } });
+  } else if (Date.now() - row.computedAt.getTime() > STALE_MS) {
+    // stale-while-revalidate: serve the last snapshot, refresh in the background (one job per academy per hour)
+    const hour = new Date().toISOString().slice(0, 13);
+    await enqueue('academy.daily', { academyId: ctx.academyId }, { singletonKey: `${ctx.academyId}:stats:${hour}` }).catch(() => {});
   }
   return row ? { metrics: row.metrics as unknown as Metrics, computedAt: row.computedAt, day: row.day } : null;
 }

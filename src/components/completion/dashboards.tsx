@@ -117,7 +117,7 @@ export async function HeadDashboard({ ctx, locale, base }: { ctx: UserCtx; local
       <Card>
         <CardHeader title={t('comp.dash.supervised')} sub={lb?.cycle.name} />
         {instructors.length === 0 ? <EmptyState title={t('comp.dash.noAlerts')} /> : (
-          <div className="overflow-x-auto -mx-5 px-5">
+          <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
             <table className="w-full text-small min-w-[560px]">
               <thead><tr className="text-muted border-b border-border"><th className="text-start font-medium py-2 pe-3">{t('comp.kpi.instructor')}</th><th className="text-start font-medium py-2 pe-3">{t('comp.kpi.total')}</th><th className="text-start font-medium py-2 pe-3">{t('comp.dash.lateGrading')}</th><th className="text-start font-medium py-2 pe-3">{t('comp.dash.missed')}</th><th className="text-start font-medium py-2">{t('comp.dash.lowAtt')}</th></tr></thead>
               <tbody>{instructors.map((i) => { const a = alertsOf(i.id); const k = kpiOf(i.id); const b = k ? band(k.totalScore) : null; return (

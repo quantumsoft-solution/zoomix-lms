@@ -87,7 +87,7 @@ export async function PaymentsPage({ ctx, locale, base, branchId }: { ctx: UserC
           rowKey={(p) => p.id}
           empty={<EmptyState title={t('pay.noPayments')} />}
           columns={[
-            { key: 'n', header: t('pay.receiptNo'), primary: true, cell: (p) => <A href={`${base}/receipts/${p.receipt?.id}`} target="_blank" className="font-semibold text-primary-600"><bdi dir="ltr">{p.receipt?.number}</bdi></A> },
+            { key: 'n', header: t('pay.receiptNo'), primary: true, cell: (p) => !p.receipt ? '—' : <A href={`${base}/receipts/${p.receipt.id}`} target="_blank" className="font-semibold text-primary-600"><bdi dir="ltr">{p.receipt?.number}</bdi></A> },
             { key: 's', header: t('common.name'), cell: (p) => (ar ? p.feePlan.enrollment.student.nameAr : p.feePlan.enrollment.student.nameEn) },
             { key: 'g', header: t('groups.col.group'), hideOnMobile: true, cell: (p) => <bdi dir="ltr">{p.feePlan.enrollment.group.code}</bdi> },
             { key: 'a', header: t('reg.amount'), align: 'end', cell: (p) => <span className="num">{formatMoney(p.amount, locale)}</span> },

@@ -35,7 +35,7 @@ export function DataTable<T>({
   const alignCls = (a?: Column<T>['align']) => (a === 'end' ? 'text-end' : a === 'center' ? 'text-center' : 'text-start');
   return (
     <>
-      <div className="hidden md:block overflow-x-auto -mx-5">
+      <div tabIndex={0} className="hidden md:block overflow-x-auto -mx-5 focus-visible:outline-2 focus-visible:outline-primary-500">
         <table className="w-full border-collapse">
           <thead className="sticky top-0 z-[1]">
             <tr>

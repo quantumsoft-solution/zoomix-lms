@@ -10,8 +10,31 @@ function nu(digits: Digits) {
   return digits === 'arab' ? 'arab' : 'latn';
 }
 
+// Intl formatter construction is expensive (~0.1–0.5 ms each); a week schedule or report formats thousands of
+// values. Formatters are immutable and safe to share, so cache them per (locale, options) — Phase 5 perf pass.
+const nfCache = new Map<string, Intl.NumberFormat>();
+const dfCache = new Map<string, Intl.DateTimeFormat>();
+function nf(locale: string, opts: Intl.NumberFormatOptions) {
+  const k = `${locale}|${JSON.stringify(opts)}`;
+  let f = nfCache.get(k);
+  if (!f) {
+    if (nfCache.size > 500) nfCache.clear();
+    nfCache.set(k, (f = new Intl.NumberFormat(locale, opts)));
+  }
+  return f;
+}
+function df(locale: string, opts: Intl.DateTimeFormatOptions) {
+  const k = `${locale}|${JSON.stringify(opts)}`;
+  let f = dfCache.get(k);
+  if (!f) {
+    if (dfCache.size > 500) dfCache.clear();
+    dfCache.set(k, (f = new Intl.DateTimeFormat(locale, opts)));
+  }
+  return f;
+}
+
 export function formatMoney(minor: number, locale: string, currency = 'EGP', digits: Digits = 'latin'): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-${nu(digits)}`, {
+  return nf(`${locale}-u-nu-${nu(digits)}`, {
     style: 'currency',
     currency,
     maximumFractionDigits: minor % 100 === 0 ? 0 : 2,
@@ -20,13 +43,13 @@ export function formatMoney(minor: number, locale: string, currency = 'EGP', dig
 }
 
 export function formatNumber(n: number, locale: string, digits: Digits = 'latin', fractionDigits = 0): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-${nu(digits)}`, {
+  return nf(`${locale}-u-nu-${nu(digits)}`, {
     maximumFractionDigits: fractionDigits,
   }).format(n);
 }
 
 export function formatPercent(ratio: number, locale: string, digits: Digits = 'latin'): string {
-  return new Intl.NumberFormat(`${locale}-u-nu-${nu(digits)}`, { style: 'percent', maximumFractionDigits: 0 }).format(
+  return nf(`${locale}-u-nu-${nu(digits)}`, { style: 'percent', maximumFractionDigits: 0 }).format(
     ratio,
   );
 }
@@ -38,11 +61,11 @@ export function formatDate(
   tz = DEFAULT_TZ,
   digits: Digits = 'latin',
 ): string {
-  return new Intl.DateTimeFormat(`${locale}-u-nu-${nu(digits)}`, { timeZone: tz, ...opts }).format(new Date(d));
+  return df(`${locale}-u-nu-${nu(digits)}`, { timeZone: tz, ...opts }).format(new Date(d));
 }
 
 export function formatTime(d: Date | string, locale: string, tz = DEFAULT_TZ): string {
-  return new Intl.DateTimeFormat(`${locale}-u-nu-latn`, {
+  return df(`${locale}-u-nu-latn`, {
     timeZone: tz,
     hour: '2-digit',
     minute: '2-digit',
@@ -52,7 +75,7 @@ export function formatTime(d: Date | string, locale: string, tz = DEFAULT_TZ): s
 
 /** Parts of a UTC instant in the academy timezone. */
 export function zonedParts(d: Date, tz = DEFAULT_TZ) {
-  const f = new Intl.DateTimeFormat('en-US', {
+  const f = df('en-US', {
     timeZone: tz,
     year: 'numeric',
     month: '2-digit',

@@ -212,7 +212,7 @@ export async function StudentDuesPage({ ctx, locale }: { ctx: UserCtx; locale: s
             </ul>
             {p.payments.filter((x) => !x.voidedAt).length ? (
               <div className="flex flex-wrap gap-2 mt-3">
-                {p.payments.filter((x) => !x.voidedAt).map((x) => <Button key={x.id} asChild size="sm" variant="secondary"><A href={`${base}/receipts/${x.receipt?.id}`} target="_blank"><bdi dir="ltr">{x.receipt?.number}</bdi></A></Button>)}
+                {p.payments.filter((x) => !x.voidedAt && x.receipt).map((x) => <Button key={x.id} asChild size="sm" variant="secondary"><A href={`${base}/receipts/${x.receipt?.id}`} target="_blank"><bdi dir="ltr">{x.receipt?.number}</bdi></A></Button>)}
               </div>
             ) : null}
           </Card>

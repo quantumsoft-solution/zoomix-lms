@@ -25,7 +25,7 @@ export function Progress({
       aria-valuenow={Math.round(v)}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-label={label}
+      aria-label={label ?? `${Math.round(v)}%`}
       className={cn('h-2 bg-primary-100 rounded-full overflow-hidden', className)}
     >
       <i className={cn('block h-full rounded-full', fill)} style={{ width: `${v}%` }} />

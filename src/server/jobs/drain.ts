@@ -10,6 +10,7 @@ let registered = false;
 async function registerAll() {
   if (registered) return;
   await import('../services/users-import');
+  await import('../services/data-migration');
   await import('../services/audit-log');
   await import('../services/payments');
   await import('../services/stats');

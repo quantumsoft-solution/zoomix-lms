@@ -1254,6 +1254,13 @@ async function main() {
       pwHash,
       secrets,
     );
+    // Large-seed runs (docs/13 §6: 3 academies × 5k students) add a third, fully seeded academy.
+    if (process.env.SEED_THIRD_ACADEMY === '1')
+      await seedAcademy(
+        { slug: 'perf3', nameAr: 'أكاديمية الأداء', nameEn: 'Perf Academy #3', studentCount: 15, full: true },
+        pwHash,
+        secrets,
+      );
   } finally {
     // always persist generated TOTP secrets (a failed run must not orphan enrolled accounts)
     fs.writeFileSync(DEMO_SECRETS_FILE, JSON.stringify(secrets, null, 2), { mode: 0o600 });

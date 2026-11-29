@@ -39,7 +39,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     <html lang={locale} dir={dirOf(locale)} className={`${fontVars} ${theme}`} suppressHydrationWarning>
       <body className="min-h-dvh antialiased">
-        <NextIntlClientProvider messages={messages} locale={locale}>
+        <NextIntlClientProvider messages={messages} locale={locale} timeZone="Africa/Cairo">
           <ToastProvider>{children}</ToastProvider>
         </NextIntlClientProvider>
       </body>

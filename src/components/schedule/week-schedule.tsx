@@ -6,13 +6,16 @@ import { ModeChip, StatusChip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { A } from '@/components/ui/a';
 import { formatDate, formatTime, zonedParts, zonedTimeToUtc } from '@/lib/format';
-import { calendar } from '@/server/services/schedule';
+import { calendar, calendarIndex } from '@/server/services/schedule';
 import { getSettings } from '@/server/settings';
 import { can } from '@/server/auth/permissions';
 import type { UserCtx } from '@/server/ctx';
 
 /** Week list view (docs/06 Schedule): Saturday-start week, academy timezone, scope-filtered. */
-export async function WeekSchedule({ ctx, locale, base, sessionBase, week, branchId }: { ctx: UserCtx; locale: string; base: string; sessionBase?: string; week?: string; branchId?: string | null }) {
+/** Rows rendered per day before collapsing behind a "show all" link (docs/13: bounded lists — Phase 5 perf pass). */
+const PER_DAY = 25;
+
+export async function WeekSchedule({ ctx, locale, base, sessionBase, week, branchId, day }: { ctx: UserCtx; locale: string; base: string; sessionBase?: string; week?: string; branchId?: string | null; day?: string }) {
   const t = await getTranslations();
   const ar = locale === 'ar';
   const settings = await getSettings(ctx.db, ctx.academyId);
@@ -26,12 +29,31 @@ export async function WeekSchedule({ ctx, locale, base, sessionBase, week, branc
   const days = Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * 86400_000));
   const from = zonedTimeToUtc(start.getUTCFullYear(), start.getUTCMonth() + 1, start.getUTCDate(), '00:00', tz);
   const to = new Date(from.getTime() + 7 * 86400_000);
-  const rows = await calendar(ctx, { from, to, branchId: branchId ?? undefined });
+  const index = await calendarIndex(ctx, { from, to, branchId: branchId ?? undefined });
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const prev = iso(new Date(start.getTime() - 7 * 86400_000));
   const next = iso(new Date(start.getTime() + 7 * 86400_000));
   const todayIso = `${today.year}-${String(today.month).padStart(2, '0')}-${String(today.day).padStart(2, '0')}`;
   const canAttend = can(ctx.user, 'attendance', 'record') && sessionBase;
+  const dayKey = (d: Date) => {
+    const p = zonedParts(d, tz);
+    return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+  };
+  const dayCount = new Map<string, number>();
+  const wanted: string[] = [];
+  for (const r of index) {
+    const k = dayKey(r.startAt);
+    const n = (dayCount.get(k) ?? 0) + 1;
+    dayCount.set(k, n);
+    if (day ? day === k : n <= PER_DAY) wanted.push(r.id);
+  }
+  const rows = wanted.length ? await calendar(ctx, { from, to, branchId: branchId ?? undefined, ids: wanted }) : [];
+  const byDay = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const k = dayKey(r.startAt);
+    (byDay.get(k) ?? byDay.set(k, []).get(k)!).push(r);
+  }
+  const weekParam = week ? `week=${week}&` : '';
   return (
     <>
       <PageHeader
@@ -46,15 +68,13 @@ export async function WeekSchedule({ ctx, locale, base, sessionBase, week, branc
           </>
         }
       />
-      {rows.length === 0 ? <Card><EmptyState title={t('sch.noSessions')} /></Card> : null}
+      {index.length === 0 ? <Card><EmptyState title={t('sch.noSessions')} /></Card> : null}
       <div className="flex flex-col gap-4">
         {days.map((d) => {
           const key = iso(d);
-          const items = rows.filter((s) => {
-            const p = zonedParts(s.startAt, tz);
-            return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}` === key;
-          });
-          if (!items.length) return null;
+          const items = byDay.get(key) ?? [];
+          const total = dayCount.get(key) ?? 0;
+          if (!items.length || (day && day !== key)) return null;
           return (
             <section key={key}>
               <h2 className={`text-small font-semibold mb-2 ${key === todayIso ? 'text-primary-600' : 'text-muted'}`}>{formatDate(d, locale, { weekday: 'long', day: 'numeric', month: 'short' }, 'UTC')}</h2>
@@ -75,6 +95,11 @@ export async function WeekSchedule({ ctx, locale, base, sessionBase, week, branc
                     {canAttend ? <Button asChild size="sm" variant={key === todayIso ? 'primary' : 'ghost'}><A href={`${sessionBase}/${s.id}`}>{t('sch.takeAttendance')}</A></Button> : null}
                   </div>
                 ))}
+                {items.length < total ? (
+                  <div className="px-4 py-3 border-t border-border">
+                    <A className="text-primary-600 font-medium" href={`${base}?${weekParam}day=${key}`}>{t('sch.showAllDay', { count: total })}</A>
+                  </div>
+                ) : null}
               </Card>
             </section>
           );

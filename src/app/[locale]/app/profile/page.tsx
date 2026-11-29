@@ -34,7 +34,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
         </Card>
         <Card className="xl:col-span-2">
           <CardHeader title={t('profile.sessions')} sub={t('profile.sessionsNote')} />
-          <SessionsCard sessions={sessions} />
+          <SessionsCard sessions={sessions} now={new Date()} />
         </Card>
       </div>
     </>

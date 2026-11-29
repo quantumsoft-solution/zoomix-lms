@@ -1,4 +1,4 @@
-/* ZOOMIX design tokens — docs/07-design-system.md §1 (exact). Brand colors overridable at runtime. */
+/* ZOOMIX design tokens — docs/07-design-system.md §1; semantic/text shades darkened to WCAG AA (D56). Brand colors overridable at runtime. */
 :root {
   /* Primary — Zoomix Indigo */
   --primary-50:#F1EEFF; --primary-100:#E3DDFF; --primary-200:#C8BCFF; --primary-300:#A794FF;
@@ -10,16 +10,16 @@
   --ink-950:#0B1026; --ink-900:#0E1530; --ink-800:#18203F;
   --bg:#F6F7FB; --surface:#FFFFFF; --surface-2:#FAFAFD;
   --border:#E7E8F0; --border-strong:#D5D7E3;
-  --text:#14172B; --text-muted:#6B6F85; --text-subtle:#9A9DB0;
+  --text:#14172B; --text-muted:#5E6278; --text-subtle:#6E7182; /* AA ≥ 4.5:1 on surfaces & chips (D56) */
   /* Semantic */
-  --success:#12A150; --success-bg:#E7F7EE;
-  --warning:#D98E04; --warning-bg:#FFF5DE;
-  --danger:#E5484D;  --danger-bg:#FDECEC;
-  --info:#2F80ED;    --info-bg:#E8F1FD;
+  --success:#0E7D3E; --success-bg:#E7F7EE;
+  --warning:#9A6402; --warning-bg:#FFF5DE;
+  --danger:#C03C40;  --danger-bg:#FDECEC;
+  --info:#276AC4;    --info-bg:#E8F1FD;
   --gray-chip-bg:#F0F1F5;
   --online-bg:#E3F6F6;
   /* Delivery modes */
-  --mode-inperson:#4A2FE6; --mode-online:#0E9F9E; --mode-hybrid:#D98E04;
+  --mode-inperson:#4A2FE6; --mode-online:#0A7A79; --mode-hybrid:#9A6402;
   /* Shape */
   --radius-sm:8px; --radius:12px; --radius-lg:16px; --radius-pill:999px;
   --shadow-sm:0 1px 2px rgba(16,24,40,.05);

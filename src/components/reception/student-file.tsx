@@ -114,7 +114,7 @@ export async function StudentFile({ ctx, locale, id, base, tab }: { ctx: UserCtx
                 <ul className="text-small">
                   {p.payments.map((pay) => (
                     <li key={pay.id} className="flex flex-wrap items-center gap-2 py-1.5">
-                      <A href={`${base}/receipts/${pay.receipt?.id}`} className="text-primary-600 font-medium" target="_blank"><bdi dir="ltr">{pay.receipt?.number}</bdi></A>
+                      {!pay.receipt ? '—' : <A href={`${base}/receipts/${pay.receipt.id}`} className="text-primary-600 font-medium" target="_blank"><bdi dir="ltr">{pay.receipt?.number}</bdi></A>}
                       <span className="text-muted">{formatDate(pay.paidAt, locale)} · {t(`reg.methods.${pay.method}`)}</span>
                       <span className="num ms-auto">{formatMoney(pay.amount, locale)}</span>
                       {pay.voidedAt ? <Chip tone="gray">{t('pay.voidedChip')}</Chip> : can(ctx.user, 'payments', 'update') ? <VoidPaymentButton paymentId={pay.id} /> : null}

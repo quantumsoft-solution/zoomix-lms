@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 
 export function Stepper({ steps, current }: { steps: string[]; current: number }) {
   return (
-    <ol className="flex items-center gap-2 overflow-x-auto pb-1">
+    <ol tabIndex={0} className="flex items-center gap-2 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-primary-500">
       {steps.map((s, i) => {
         const done = i < current;
         const active = i === current;

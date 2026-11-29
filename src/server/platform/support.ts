@@ -10,6 +10,7 @@ import { DomainError } from '../core/errors';
 import { audit } from '../audit/audit';
 import { notify } from '../services/notifications';
 import { verifyPlatformTotp } from './auth';
+import { limit } from '../security/rate-limit';
 import type { PlatformActor } from './academies';
 
 const HANDOFF_MS = 2 * 60_000;
@@ -26,6 +27,7 @@ export async function listAcademyAdmins(academyId: string) {
 }
 
 export async function startImpersonation(actor: PlatformActor, input: { academyId: string; targetUserId: string; reason: string; minutes: number; code: string }, meta: { ip?: string | null; requestId?: string | null } = {}) {
+  if ((await limit('platform', 'impersonate', actor.id)).limited) throw new DomainError('rateLimited', {}, 429);
   if (!(await verifyPlatformTotp(actor.id, input.code))) throw new DomainError('stepUpRequired', {}, 401);
   if (input.reason.trim().length < 10) throw new DomainError('reasonRequired');
   const minutes = Math.round(input.minutes);

@@ -2,11 +2,11 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import QRCode from 'qrcode';
-import { Award, CheckCircle2, Pin, XCircle } from 'lucide-react';
+import { Award, Pin } from 'lucide-react';
 import type { UserCtx } from '@/server/ctx';
 import { can } from '@/server/auth/permissions';
 import { scopeWhere } from '@/server/auth/scope';
-import { getCertificate, listCertificates, verifyCertificate } from '@/server/services/certificates';
+import { getCertificate, listCertificates } from '@/server/services/certificates';
 import { currentDefinition, cycleResults, listCycles, myKpis } from '@/server/services/kpis';
 import { band, DEFAULT_WEIGHTS, INDICATORS, type IndicatorKey } from '@/server/services/kpi-calc';
 import { listRounds, listTemplates, myOpenSurveys, roundResults, type SurveyQuestion } from '@/server/services/surveys';
@@ -53,7 +53,7 @@ export async function CertificatesPage({ ctx, locale, base, sp }: { ctx: UserCtx
       <Card>
         {rows.length === 0 ? <EmptyState title={t('comp.cert.empty')} /> : (
           <form id={formId} onSubmit={undefined}>
-            <div className="overflow-x-auto -mx-5 px-5">
+            <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
               <table className="w-full text-small min-w-[640px]">
                 <thead><tr className="text-muted border-b border-border">
                   {tab === 'ELIGIBLE' && canNominate ? <th className="w-8" /> : null}
@@ -173,24 +173,7 @@ export async function StudentCertificatePage({ ctx, locale, base }: { ctx: UserC
 }
 
 /** Public verification result (tenant-resolved, rate-limited by the caller). */
-export async function VerifyResult({ db, code, locale }: { db: UserCtx['db']; code: string; locale: string }) {
-  const t = await getTranslations('comp.verify');
-  const v = await verifyCertificate(db, code.trim().toUpperCase());
-  const ar = locale === 'ar';
-  if (!v) return <Card className="flex items-center gap-3 border-danger/40"><XCircle className="size-6 text-danger" /><b>{t('notFound')}</b></Card>;
-  return (
-    <Card className={`flex flex-col gap-3 ${v.valid ? 'border-success/40' : 'border-danger/40'}`}>
-      <div className="flex items-center gap-2">{v.valid ? <CheckCircle2 className="size-6 text-success" /> : <XCircle className="size-6 text-danger" />}<b className={v.valid ? 'text-success' : 'text-danger'}>{v.valid ? t('valid') : t('revoked')}</b></div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-small">
-        <dt className="text-muted">{t('name')}</dt><dd className="font-semibold">{ar ? v.name.ar : v.name.en}</dd>
-        <dt className="text-muted">{t('program')}</dt><dd>{ar ? v.program.ar : v.program.en}</dd>
-        <dt className="text-muted">{t('level')}</dt><dd>{ar ? v.level.ar : v.level.en}</dd>
-        <dt className="text-muted">{t('issued')}</dt><dd>{v.issuedAt ? formatDate(v.issuedAt, locale) : '—'}</dd>
-        <dt className="text-muted">{t('number')}</dt><dd className="num"><bdi dir="ltr">{v.number}</bdi></dd>
-      </dl>
-    </Card>
-  );
-}
+export { VerifyResult } from './verify-result';
 
 /* ───────────── KPIs ───────────── */
 
@@ -251,7 +234,7 @@ export async function KpiCyclePage({ ctx, locale, base, id }: { ctx: UserCtx; lo
         return (
           <Card key={lv ?? 'none'} className="mb-4">
             <CardHeader title={level ? `${level.program.code} · ${ar ? level.nameAr : level.nameEn}` : '—'} sub={t('comp.kpi.peer')} />
-            <div className="overflow-x-auto -mx-5 px-5">
+            <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
               <table className="w-full text-small min-w-[760px]">
                 <thead><tr className="text-muted border-b border-border">
                   <th className="text-start font-medium py-2 pe-3">{t('comp.kpi.rank')}</th>
@@ -478,6 +461,10 @@ export async function AnnouncementsPage({ ctx, locale }: { ctx: UserCtx; locale:
 
 const MONEY = new Set(['collected', 'expected', 'remaining', 'revenue', 'CASH', 'BANK_TRANSFER', 'WALLET', 'CARD_POS', 'OTHER', 'dues', 'discounts', 'b0', 'b31', 'b60', 'm_CASH', 'm_BANK_TRANSFER', 'm_WALLET', 'm_CARD_POS', 'm_OTHER']);
 
+/** On-screen bounds (docs/13: bounded lists); the Excel export always has every row. */
+const TABLE_MAX = 200;
+const CHART_MAX = 40;
+
 export async function ReportsPage({ ctx, locale, base, reportKey, sp }: { ctx: UserCtx; locale: string; base: string; reportKey?: string; sp: Record<string, string | undefined> }) {
   const t = await getTranslations();
   const ar = locale === 'ar';
@@ -529,14 +516,15 @@ export async function ReportsPage({ ctx, locale, base, reportKey, sp }: { ctx: U
       ) : null}
       {res.summary.needsGroup ? <Card><EmptyState title={t('comp.rep.needsGroup')} /></Card> : res.rows.length === 0 ? <Card><EmptyState title={t('comp.rep.empty')} /></Card> : (
         <>
-          {res.chart && res.rows.length > 1 ? <Card className="mb-4"><ChartCard type={res.chart.type} data={rowsView as never} x={res.chart.x} series={res.chart.series} labels={Object.fromEntries(res.chart.series.map((s) => [s, label(s)]))} rtl={ar} /></Card> : null}
+          {res.chart && res.rows.length > 1 ? <Card className="mb-4"><ChartCard type={res.chart.type} data={(rowsView.length > CHART_MAX ? rowsView.slice(0, CHART_MAX) : rowsView) as never} x={res.chart.x} series={res.chart.series} labels={Object.fromEntries(res.chart.series.map((s) => [s, label(s)]))} rtl={ar} /></Card> : null}
           <Card>
-            <div className="overflow-x-auto -mx-5 px-5">
+            <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
               <table className="w-full text-small">
                 <thead><tr className="text-muted border-b border-border">{res.columns.map((c) => <th key={c} className="text-start font-medium py-2 pe-3 whitespace-nowrap">{label(c)}</th>)}</tr></thead>
-                <tbody>{rowsView.slice(0, 500).map((r, i) => <tr key={i} className="border-b border-border last:border-0">{res.columns.map((c) => <td key={c} className="py-2 pe-3 whitespace-nowrap num">{cell(c, r[c]) ?? String(r[c] ?? '—')}</td>)}</tr>)}</tbody>
+                <tbody>{rowsView.slice(0, TABLE_MAX).map((r, i) => <tr key={i} className="border-b border-border last:border-0">{res.columns.map((c) => <td key={c} className="py-2 pe-3 whitespace-nowrap num">{cell(c, r[c]) ?? String(r[c] ?? '—')}</td>)}</tr>)}</tbody>
               </table>
             </div>
+            {rowsView.length > TABLE_MAX ? <p className="mt-3 text-small text-muted">{t('comp.rep.truncated', { shown: TABLE_MAX, total: rowsView.length })}</p> : null}
           </Card>
         </>
       )}
@@ -561,7 +549,7 @@ export async function InstructorsPage({ ctx, locale, base }: { ctx: UserCtx; loc
       <PageHeader title={t('nav.instructors')} />
       <Card>
         {rows.length === 0 ? <EmptyState title={t('comp.rep.empty')} /> : (
-          <div className="overflow-x-auto -mx-5 px-5">
+          <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
             <table className="w-full text-small min-w-[560px]">
               <thead><tr className="text-muted border-b border-border"><th className="text-start font-medium py-2 pe-3">{t('comp.kpi.instructor')}</th><th className="text-start font-medium py-2 pe-3">{t('nav.groups')}</th><th className="text-start font-medium py-2 pe-3">{t('comp.kpi.total')}</th><th className="text-start font-medium py-2">{t('comp.kpi.trend')}</th></tr></thead>
               <tbody>{rows.map((u) => {

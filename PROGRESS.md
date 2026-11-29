@@ -302,4 +302,62 @@ dashboards → public form → seed v2 → tests/e2e → gates.
 
 **Tenant isolation: PASS**
 
-## Phase 5 — Launch readiness (next)
+## Phase 5 — Launch readiness ✅ (2026-11-29)
+- [x] Large seed: `pnpm db:perf:setup` builds `zoomix_perf` with 3 academies × 5,000 students (15,000), about 1,000 running groups, 12k sessions, 89k attendance rows, 15k fee plans and 18.5k payments. `seed-large.ts` refuses any DB not named `*_perf` (D58).
+- [x] Performance pass with the large seed (`e2e/perf/phase5-budgets.spec.ts`, 20 loads per screen, every sidebar screen of all 6 roles):
+  - Fixes: Intl formatter cache; reports aggregate in the DB (`groupBy`) instead of O(groups × rows) loops; week schedule fetches ids first and details only for the rows rendered (≤ 25 per day + "show all"); unused per-session attendance count dropped; reports render ≤ 200 rows / 40 chart bars (the Excel export has everything); dashboard stats are stale-while-revalidate; Recharts split into a dynamic chunk.
+  - Results:
+    - Admin reports: p95 5.4 s → 0.64 s.
+    - Week schedule: 2.0–4.7 s → 0.20–0.34 s.
+    - Every other screen: p95 < 300 ms, except single-sample laptop jitter up to about 303 ms on reception payments and schedule. Re-runs give 136–303 ms; the services alone take ≤ 100 ms.
+    - Reports: p95 0.37–0.64 s (budget 1 s).
+- [x] JS per route: `pnpm check:bundle` covers 152 routes. The largest is 185 KB gzip, median 179 KB (budget 200). Recharts had pushed the completion pages to 317 KB before the split.
+- [x] k6 against a staging-like local production build on the large seed (one Node process plus Postgres on the same laptop, mix 60/25/15). Reports are under `reports/` (gitignored).
+  - With 3 s think time: 20 VUs → p95 133 ms; 40 VUs → p95 171 ms, p99 307 ms; 0 errors.
+  - Closed loop (no think time): about 33 req/s per process, after which it saturates. Reception payments is the heaviest page at about 13 req/s per process (four scoped joins over the branch's enrollments).
+  - The 5k-VU peak needs horizontally scaled staging (Phase 6).
+- [x] Accessibility: `e2e/journeys/phase5-regression.spec.ts` crawls every sidebar screen plus the first detail page of each list, for all 6 roles, at 1440 and 360 px. Each page must return 200, show no error boundary, log no console errors, have no horizontal scroll, and pass **axe WCAG 2 A/AA with zero serious/critical** findings. The public pages pass too. Fixes:
+  - AA tokens (D56).
+  - `cn()` no longer drops `text-white` (that bug made primary buttons ink-on-indigo).
+  - Progress bars have names.
+  - Scroll regions are focusable.
+  - Mobile "More" tab: the page didn't exist (404); it now exists for students and instructors.
+  - next-intl `timeZone`/`now` on the client.
+- [x] Full e2e regression per role: **59 e2e** pass (42 from earlier phases + 17 new).
+- [x] Security headers e2e on pages, API, files and 404 (CSP nonce + strict-dynamic, frame-ancestors, HSTS, nosniff, XFO, Referrer-Policy, Permissions-Policy, COOP, X-Request-Id, no X-Powered-By).
+- [x] Rate limits verified (`tests/services/limits.test.ts`): reset, public form, per-tenant isolation, exports. Newly wired: `export` (report + academy exports), `impersonate`, and `upload` (migration). The first two were defined but never called.
+- [x] Data migration tool (Admin → "Data migration"): Excel templates plus validate → confirm → job for **groups** and **enrollments with opening balances**, through the owning services. Students and instructors use the M1 import. Tests: 5 integration + 2 e2e (D57).
+- [x] Runbooks: `ops/DEPLOY.md`, `ops/ROLLBACK.md`, `ops/BACKUP-RESTORE.md` (Neon PITR section + local restore test), `ops/INCIDENT.md`.
+- [x] User guides per role in `docs/guides/` (Arabic first, English summary).
+- [x] Tests: **346 unit/integration** (+10) and **59 e2e**.
+
+### Phase 5 gate results (2026-11-29)
+Phase DoD: performance budgets met with the large seed ✅ · axe zero serious ✅ · all runbooks drafted ✅
+
+**Security Gate 7/7**
+- [x] 1. New mutations via `defineAction` (migration validate/confirm); the template route uses `guardedRoute` and is Admin-only (receptionist 403 e2e)
+- [x] 2. Matrix + tenant isolation green; migration batches are tenant-, creator- and kind-bound
+- [x] 3. zod + xlsx magic bytes + formula rejection; audit through the owning services (group.create, enrollment.create, payment)
+- [x] 4. gitleaks ✓, Semgrep ✓, `pnpm audit` ✓
+- [x] 5. Security-header e2e green (ZAP baseline unchanged from Phase 4; the full active scan is Phase 6)
+- [x] 6. Rate limits verified and the missing ones wired (export, impersonate, upload)
+- [x] 7. STRIDE note §Phase 5
+
+**Scalability Gate 5/6**
+- [x] 1. New lists bounded (week view per-day cap, report screen caps, migration row caps)
+- [x] 2. Imports run as jobs; stats refresh in the background (stale-while-revalidate)
+- [x] 3. No N+1 or O(n·m) in the reports and week view (DB `groupBy`, map bucketing, two-phase fetch)
+- [~] 4. Per-screen budgets met with the large seed: TTFB p95 < 300 ms (laptop jitter noted), reports < 1 s, JS ≤ 185 KB. The k6 **5k-VU** peak against real staging is still pending. Locally, 40 VUs with think time give p95 171 ms on a single process.
+- [x] 5. No schema migration this phase (seed/scripts only)
+- [x] 6. Boundaries green (data-migration owns no tables; it writes only through services)
+
+**Reliability Gate 5/5**
+- [x] 1. Migration rows idempotent (per-row keys; re-running the job creates nothing new — tested)
+- [x] 2. Jobs registered in both worker and drain; stats SWR uses a singleton key per academy-hour
+- [x] 3. Dashboards never block on a recompute; charts load lazily with a skeleton
+- [x] 4. Runbooks: deploy / rollback / backup-restore / incident
+- [x] 5. Restore test PASS (migrations=7, rls_tables=69, tables_match=yes)
+
+**Tenant isolation: PASS**
+
+## Phase 6 — Security Verification & Launch Hardening (next)

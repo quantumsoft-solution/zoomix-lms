@@ -6,7 +6,7 @@ export const PASSWORD = 'Zoomix@2026';
 export const BASE = (slug = 'zoomix') => `http://${slug}.localhost:${process.env.E2E_PORT ?? 3100}`;
 
 function secretFor(key: string) {
-  return (JSON.parse(fs.readFileSync('.demo-totp.json', 'utf8')) as Record<string, string>)[key];
+  return (JSON.parse(fs.readFileSync(process.env.E2E_TOTP_FILE ?? '.demo-totp.json', 'utf8')) as Record<string, string>)[key];
 }
 
 /**

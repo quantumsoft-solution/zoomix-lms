@@ -211,7 +211,7 @@ export async function GroupAcademicPage({ ctx, locale, base, id, tab, sp }: { ct
         <Card>
           <CardHeader title={t('acad.gb.title')} sub={t('acad.gb.legend')} />
           {gb.rows.length === 0 ? <EmptyState title={t('acad.gb.empty')} /> : (
-            <div className="overflow-x-auto -mx-5 px-5">
+            <div tabIndex={0} className="overflow-x-auto -mx-5 px-5 focus-visible:outline-2 focus-visible:outline-primary-500">
               <table className="w-full text-small min-w-[560px]">
                 <thead>
                   <tr className="text-muted text-start border-b border-border">

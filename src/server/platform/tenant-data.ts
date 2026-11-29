@@ -13,6 +13,8 @@ import { buildZip } from '../storage/zip';
 import { buildWorkbook } from '../excel/sheet';
 import { deleteTenantObjects, getTenantObject, listTenantObjects, makeKey, putTenantObject } from '../storage/storage';
 import { log } from '../observability/logger';
+import { limit } from '../security/rate-limit';
+import { DomainError } from '../core/errors';
 import { notify } from '../services/notifications';
 
 /** Never exported: credentials, tokens, transient security state, raw blobs (exported as files instead). */
@@ -40,6 +42,7 @@ async function tenantTables(tx: Tx): Promise<string[]> {
 /* ───────────── export ───────────── */
 
 export async function startTenantExport(academyId: string, createdById: string | null) {
+  if ((await limit(academyId, 'export', `tenant:${createdById ?? 'platform'}`)).limited) throw new DomainError('rateLimited', {}, 429);
   const job = await tenantDb(academyId).backgroundJob.create({ data: { type: 'tenant.export', input: {}, createdById, status: 'QUEUED' } });
   const { enqueue } = await import('../jobs/enqueue');
   await enqueue('tenant.export', { academyId, jobId: job.id }, { singletonKey: job.id });

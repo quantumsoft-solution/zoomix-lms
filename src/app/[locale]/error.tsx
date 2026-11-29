@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   const t = useTranslations('errors');
   return (
-    <div className="min-h-[60vh] grid place-items-center p-6 text-center">
+    <div data-error-boundary className="min-h-[60vh] grid place-items-center p-6 text-center">
       <div className="max-w-md flex flex-col items-center gap-3">
         <h1 className="text-h1 font-bold">{t('serverTitle')}</h1>
         <p className="text-muted">{t('serverBody')}</p>

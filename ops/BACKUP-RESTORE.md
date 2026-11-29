@@ -1,4 +1,4 @@
-# Backup & restore runbook (docs/14 §4) — draft (Phase 0)
+# Backup & restore runbook (docs/14 §4) — Phase 5 draft
 
 ## Targets
 RPO ≤ 15 min · RTO ≤ 2 h · 30-day retention · encrypted · second region.
@@ -13,6 +13,14 @@ RPO ≤ 15 min · RTO ≤ 2 h · 30-day retention · encrypted · second region.
    ```
    Lifecycle rule: expire after 30 days.
 3. Monthly automated restore test → `ops/restore-tests.log` + platform console.
+
+## Current production (Neon)
+- Neon keeps WAL history for point-in-time restore (PITR) within the plan's history window; a restore creates a
+  **branch** at a timestamp (`neonctl branches create --parent main --name restore-<ts> --timestamp <ISO>`), so the
+  live branch is never overwritten. Verify the plan's window is ≥ 7 days before launch (Phase 6: extend to 30 days
+  or add the daily encrypted `pg_dump` to region B below).
+- Restore drill on Neon (Phase 6 DR drill): branch at T-15 min → point a preview deployment's `DATABASE_URL` at it →
+  `/api/health/ready` + log in → record the duration in `ops/restore-tests.log` (RTO ≤ 2 h).
 
 ## Local restore test (every phase)
 `pnpm ops:restore-test`:

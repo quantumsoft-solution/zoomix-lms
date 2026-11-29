@@ -88,6 +88,7 @@ export const NAV_DEFS: NavDef[] = [
   { key: 'users', section: 'system', icon: 'users', module: 'users', action: 'update', paths: { ADMIN: 'users' } },
   { key: 'roles', section: 'system', icon: 'shield', module: 'users', action: 'update', paths: { ADMIN: 'roles' } },
   { key: 'branches', section: 'system', icon: 'building', module: 'branches', action: 'update', paths: { ADMIN: 'branches', MANAGER: 'branches' } },
+  { key: 'migration', section: 'system', icon: 'layers', module: 'groups', action: 'create', paths: { ADMIN: 'migration' } },
   { key: 'settings', section: 'system', icon: 'settings', module: 'settings', action: 'update', paths: { ADMIN: 'settings' } },
   { key: 'audit', section: 'system', icon: 'history', module: 'audit', paths: { ADMIN: 'audit', MANAGER: 'audit' } },
 ];

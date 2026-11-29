@@ -5,7 +5,7 @@ import { requestMeta } from '@/server/auth/session';
 import { limit } from '@/server/security/rate-limit';
 import { Card } from '@/components/ui/card';
 import { A } from '@/components/ui/a';
-import { VerifyResult } from '@/components/completion/pages';
+import { VerifyResult } from '@/components/completion/verify-result';
 
 export const dynamic = 'force-dynamic';
 

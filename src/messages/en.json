@@ -56,7 +56,8 @@
     "audit": "Audit log",
     "more": "More",
     "notifications": "Notifications",
-    "profile": "Profile"
+    "profile": "Profile",
+    "migration": "Data migration"
   },
   "shell": {
     "search": "Search students, groups, receipts…",
@@ -448,7 +449,18 @@
         "nationalId": "Invalid national ID",
         "contactRequired": "Email or mobile required",
         "branchRequired": "Branch required",
-        "invalid": "Invalid value"
+        "invalid": "Invalid value",
+        "unknownLevel": "Unknown program/level",
+        "unknownInstructor": "Unknown instructor",
+        "unknownRoom": "Unknown room in this branch",
+        "roomRequired": "A room is required for in-person and hybrid",
+        "scheduleConflict": "Schedule conflict (instructor or room)",
+        "unknownStudent": "Unknown student code",
+        "unknownGroup": "Unknown group code",
+        "groupClosed": "Group is closed",
+        "alreadyEnrolled": "Student already enrolled in this group",
+        "groupFull": "Group is full",
+        "paidExceedsPrice": "Paid amount exceeds the level price"
       }
     }
   },
@@ -948,7 +960,8 @@
       "MAKEUP": "Makeup"
     },
     "room": "Room",
-    "online": "Online"
+    "online": "Online",
+    "showAllDay": "Show all {count} sessions this day"
   },
   "req": {
     "title": "Registration requests",
@@ -1528,7 +1541,8 @@
         "HANDED_OVER": "Handed over",
         "REVOKED": "Revoked",
         "needsGroup": "Group required"
-      }
+      },
+      "truncated": "Showing the first {shown} of {total} rows — export to Excel for all rows or narrow the filters."
     },
     "dash": {
       "collected": "Collected this month",
@@ -1575,5 +1589,25 @@
       "ready": "Download export",
       "running": "Building export… {progress}%"
     }
+  },
+  "migration": {
+    "title": "Data migration",
+    "subtitle": "Bring your existing records in from Excel. Every file is fully validated first; nothing is imported until you confirm.",
+    "order": "Order: 1) students & instructors → 2) groups → 3) enrollments & opening balances.",
+    "users": {
+      "title": "1. Students & instructors",
+      "body": "Use the user import screen (same template and validation steps).",
+      "open": "Open user import"
+    },
+    "groups": {
+      "title": "2. Groups",
+      "body": "One row per group: program, level, branch, instructor, room, days and times. Sessions are generated and conflict-checked."
+    },
+    "balances": {
+      "title": "3. Enrollments & opening balances",
+      "body": "One row per student in a group: plan, installments and the amount already paid (EGP). The paid amount is recorded as one payment (reference MIGRATION) with a receipt."
+    },
+    "done": "Created {created} · failed {failed}",
+    "createdRefs": "Created codes"
   }
 }

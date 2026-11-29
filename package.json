@@ -26,7 +26,10 @@
     "ops:restore-test": "bash scripts/restore-test.sh",
     "dev:all": "node scripts/dev-all.mjs",
     "postinstall": "prisma generate",
-    "vercel-build": "prisma generate && prisma migrate deploy && next build"
+    "vercel-build": "prisma generate && prisma migrate deploy && next build",
+    "db:perf:setup": "bash scripts/perf-setup.sh",
+    "db:seed:large": "tsx prisma/seed-large.ts",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -62,6 +65,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.10.2",
     "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.3.5",

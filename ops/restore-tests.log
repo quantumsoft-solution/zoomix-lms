@@ -3,3 +3,4 @@
 2026-11-29T11:13:15Z restore-test PASS migrations=4 rls_tables=67 tables_match=yes
 2026-11-29T11:56:51Z restore-test PASS migrations=5 rls_tables=68 tables_match=yes
 2026-11-29T13:18:56Z restore-test PASS migrations=7 rls_tables=69 tables_match=yes
+2026-11-29T17:41:19Z restore-test PASS migrations=7 rls_tables=69 tables_match=yes
