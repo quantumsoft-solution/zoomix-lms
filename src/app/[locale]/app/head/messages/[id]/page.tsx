@@ -1,0 +1,10 @@
+import { setRequestLocale } from 'next-intl/server';
+import { guardPage } from '@/server/area';
+import { ThreadPage } from '@/components/academic/pages';
+
+export default async function Page({ params }: { params: Promise<{ locale: string; id: string }> }) {
+  const { locale, id } = await params;
+  setRequestLocale(locale);
+  const { ctx } = await guardPage(locale, 'head', 'communication', 'message');
+  return <ThreadPage ctx={ctx} locale={locale} base={`/${locale}/app/head`} id={id} />;
+}

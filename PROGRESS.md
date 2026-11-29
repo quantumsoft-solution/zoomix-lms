@@ -226,7 +226,42 @@ dashboards → public form → seed v2 → tests/e2e → gates.
 
 **Tenant isolation: PASS**
 
-## Phase 3 — Academic (next)
-- [ ] Content (upload, signed URLs, approval, scheduled release, progress) • Assignments • Exams (builder, player, timer, auto/manual grading)
-- [ ] Final projects (brief, submission, rubric evaluation, approval) • Gradebook + grade batches + Head approvals inbox
-- [ ] Student portal complete (courses, assignments, exams, grades, final project, messages) • Messaging
+## Phase 3 — Academic ✅ (2026-11-29)
+- [x] Storage: S3 driver + `StoredObject` DB fallback (D45). Uploads are validated (allowlist, magic bytes, virus-scan hook, size cap) and downloads use 5-min HMAC-signed URLs.
+- [x] M8 Content: upload → submit → Head approve/return (comment required, never own work). Release modes: ON_APPROVAL / AT_DATE / ON_SESSION (opens when the session is HELD). Copy to other groups. View tracking and progress.
+- [x] M9 Assignments: publish, late flag + penalty, resubmit until graded, idempotent submit. Exams: builder (5 question types), shuffle, server timer, autosave, Arabic-aware SHORT matching, auto-score, essay queue, best attempt counts.
+- [x] M10 Final projects: versioned submissions, rubric evaluation, Head approve/return. Approval writes an APPROVED grade.
+- [x] M11 Gradebook: weighted total (missing components re-scaled), live attendance component (D44), batches submit → approve/return, Admin amend (step-up + reason + audit).
+- [x] M14 Messaging: student ↔ current instructor (D48), group threads, unread state.
+- [x] UI: academic tabs on group pages (instructor/head/admin/manager), Head approvals inbox (bulk approve for content), student portal (courses, assignments & exams, exam player, grades, final project, messages), messages for instructor/head/reception.
+- [x] Seed v3 (non-destructive upgrade): content in every state, assignments/exams with draft/submitted/approved grades, final projects approved/evaluated/submitted/returned, message threads. Mariam: one approved grade, one pending assignment, an open exam.
+- [x] Tests: **298 unit/integration** (+20 academic) and **35 e2e** (+5: J-I3→J-H1→J-S3, J-S4 exam, J-S5 grades, segregation, @mobile)
+
+### Phase 3 gate results (2026-11-29)
+**Security Gate 7/7**
+- [x] 1. 25 new Server Actions via `defineAction`; uploads/files via `guardedRoute`/HMAC. Every query is scoped (OWN_GROUPS / SUPERVISED / SELF).
+- [x] 2. Matrix + tenant isolation green. Receptionist crawler green over all new routes. Segregation-of-duties tests: content, grades and final projects (self-approval blocked, instructor 403, student blind until approval).
+- [x] 3. zod on all inputs. Audit on content submit/approve/reject/copy, grading, batch submit/approve/return, amend, and final-project evaluate/approve/return.
+- [x] 4. gitleaks ✓, Semgrep ✓, `pnpm audit` ✓ no high/critical
+- [x] 5. ZAP baseline: no unaccepted medium+
+- [x] 6. Step-up on amending an approved grade. Upload rate limit + file validation. Answer keys are never sent to students (e2e check).
+- [x] 7. STRIDE note §Phase 3
+
+**Scalability Gate 5/6**
+- [x] 1. All new lists bounded (`take`); indexes academyId-first (content by group+status, messages by thread+time)
+- [x] 2. Notifications via the outbox; uploads streamed to storage; nothing heavy in requests
+- [x] 3. No N+1 (gradebook = 5 parallel bounded queries; approvals = 3)
+- [~] 4. TTFB on new pages **56–146 ms** (gradebook 115 ms median; budget 300 ms) ✅. The k6 staging test is still pending (carried from Phase 2, planned for Phase 5).
+- [x] 5. One additive migration (`StoredObject`), backward compatible
+- [x] 6. Boundaries green (final projects write grades through `grades.approvedFinalProjectGradeTx`; attendance releases content through `content.releaseOnSessionTx`)
+
+**Reliability Gate 5/5**
+- [x] 1. Submissions, grading, batch decisions and final-project decisions are transactional; assignment/final-project submits are idempotent; amend uses optimistic version
+- [x] 2. The exam timer is server-authoritative; expired attempts are finalized on access; the player flushes pending answers before submit (D49)
+- [x] 3. Storage falls back to the DB driver when S3 is absent; email falls back to logging
+- [x] 4. Health checks unchanged; structured `action.failed` logs
+- [x] 5. Restore test PASS (migrations=5, rls_tables=68)
+
+**Tenant isolation: PASS**
+
+## Phase 4 — Certificates, KPIs, surveys, reports, announcements (next)

@@ -7,7 +7,8 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const files = walk('src/app');
 const GUARDS = /\b(defineAction|guardedRoute|requireTenant|getSession|requireUserCtx|getPlatformSession|assertPlatformHost)\b/;
 // cron is guarded by a constant-time CRON_SECRET bearer check (not a user session)
-const PUBLIC_ROUTES = new Set(['src/app/api/health/live/route.ts', 'src/app/api/health/ready/route.ts', 'src/app/robots.ts', 'src/app/api/cron/jobs/route.ts']);
+const PUBLIC_ROUTES = new Set(['src/app/api/health/live/route.ts', 'src/app/api/health/ready/route.ts', 'src/app/robots.ts', 'src/app/api/cron/jobs/route.ts', 'src/app/api/files/route.ts']);
+// /api/files is guarded by an HMAC-signed, 5-minute, tenant-prefixed token minted only after a scoped check
 const problems = [];
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');

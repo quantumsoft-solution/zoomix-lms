@@ -6,7 +6,9 @@
 import { randomUUID } from 'node:crypto';
 import { CreateBucketCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { createHmac } from 'node:crypto';
 import { CircuitBreaker, withTimeout } from '../reliability/timeout';
+import { tenantDb } from '../db/prisma';
 
 export const SIGNED_URL_TTL_SECONDS = 300;
 export type Purpose = 'exports' | 'receipts' | 'certificates' | 'content' | 'submissions' | 'imports' | 'avatars';
@@ -86,11 +88,37 @@ class MemoryDriver implements StorageDriver {
   }
 }
 
+/** Signed app URL for DB-stored objects: /api/files?key&exp&sig (HMAC, ≤ 5 min) — same contract as S3 URLs. */
+export function signFileToken(key: string, exp: number, filename: string) {
+  return createHmac('sha256', process.env.SESSION_SECRET ?? 'dev').update(`${key}|${exp}|${filename}`).digest('base64url');
+}
+
+/** Postgres fallback (D45): bytes in StoredObject (tenant-scoped, RLS). 4 MB cap enforced at upload. */
+class DbDriver implements StorageDriver {
+  private db(key: string) {
+    return tenantDb(key.split('/')[0]);
+  }
+  async put(key: string, body: Buffer, contentType: string) {
+    await this.db(key).storedObject.create({ data: { key, contentType, size: body.length, data: new Uint8Array(body) } });
+  }
+  async get(key: string) {
+    const r = await this.db(key).storedObject.findFirst({ where: { key } });
+    return r ? Buffer.from(r.data) : null;
+  }
+  async signedGetUrl(key: string, filename: string, ttl: number) {
+    const exp = Math.floor(Date.now() / 1000) + Math.min(ttl, SIGNED_URL_TTL_SECONDS);
+    const base = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/api/files`;
+    return `${base}?${new URLSearchParams({ key, exp: String(exp), name: filename, sig: signFileToken(key, exp, filename) })}`;
+  }
+}
+
 let driver: StorageDriver | null = null;
+export const storageKind = () => (process.env.NODE_ENV === 'test' ? 'memory' : process.env.S3_ENDPOINT ? 's3' : 'db');
 export function storage(): StorageDriver {
-  driver ??= process.env.NODE_ENV === 'test' || !process.env.S3_ENDPOINT ? new MemoryDriver() : new S3Driver();
+  driver ??= storageKind() === 'memory' ? new MemoryDriver() : storageKind() === 's3' ? new S3Driver() : new DbDriver();
   return driver;
 }
+export const maxUploadBytes = () => (storageKind() === 'db' ? 4 * 1024 * 1024 : 200 * 1024 * 1024);
 
 /** Tenant-checked wrappers — the only API services use. */
 export async function putTenantObject(academyId: string, key: string, body: Buffer, contentType: string) {

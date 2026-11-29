@@ -255,6 +255,10 @@ async function seedAcademy(
           await seedOperations(tx, existing.id);
           added.push('fees+payments+attendance+requests');
         }
+        if (opts.full && (await tx.assignment.count()) === 0 && (await tx.group.count()) > 0) {
+          await seedAcademic(tx, domain);
+          added.push('content+assessments+grades+final-projects+messages');
+        }
         return added;
       },
       { timeout: TX_TIMEOUT },
@@ -537,6 +541,7 @@ async function seedAcademy(
         if (opts.full) {
       await seedGroups(tx, A, domain);
       await seedOperations(tx, A);
+      await seedAcademic(tx, domain);
     }
       },
       { timeout: TX_TIMEOUT },
@@ -999,6 +1004,136 @@ async function seedOperations(tx: Tx, _academyId: string) {
         notes: statuses[k] === 'NEW' ? [] : [{ at: new Date(now - 86400_000).toISOString(), by: 'seed', text: 'تم الاتصال وتحديد موعد زيارة' }],
       },
     });
+  }
+}
+
+/**
+ * Phase 3 demo data (docs/11): content in every state, assignments & exams with submissions (draft / submitted
+ * for approval / approved), final projects (submitted / evaluated / approved), message threads.
+ * Mariam (G-GD1-NC-07): one approved assignment grade, one pending assignment.
+ */
+async function seedAcademic(tx: Tx, domain: string) {
+  const now = Date.now();
+  const day = 86400_000;
+  const head = await tx.user.findFirstOrThrow({ where: { email: `head@${domain}` } });
+  const groups = await tx.group.findMany({
+    where: { status: { in: ['RUNNING', 'COMPLETED'] }, instructorId: { not: null } },
+    include: { level: { include: { briefs: true } }, sessions: { orderBy: { index: 'asc' } }, enrollments: { include: { student: true }, orderBy: { enrolledAt: 'asc' } } },
+    orderBy: { code: 'asc' },
+  });
+  const pct = (seed: number) => 55 + ((seed * 37) % 45); // 55..99
+  for (const [gi, g] of groups.entries()) {
+    const ins = g.instructorId!;
+    const isStory = g.code === 'G-GD1-NC-07';
+    const held = g.sessions.filter((s) => s.status === 'HELD');
+    const upcoming = g.sessions.find((s) => s.status === 'SCHEDULED');
+    const ago = (d: number) => new Date(now - d * day);
+
+    // ── content: approved per held session (+ recording), one pending, one rejected, one draft, one ON_SESSION
+    const approvedItems: string[] = [];
+    for (const s of held.slice(0, 6)) {
+      const types = s.index % 2 ? (['SLIDES', 'RECORDING'] as const) : (['LINK', 'VIDEO'] as const);
+      for (const [k, type] of types.entries()) {
+        const c = await tx.contentItem.create({
+          data: {
+            groupId: g.id, levelId: g.levelId, sessionPlanId: s.sessionPlanId, type,
+            title: type === 'RECORDING' ? `تسجيل الجلسة ${s.index}` : type === 'SLIDES' ? `شرائح الجلسة ${s.index}` : type === 'VIDEO' ? `فيديو تطبيقي ${s.index}` : `مرجع الجلسة ${s.index}`,
+            url: `https://learn.example.com/${g.code.toLowerCase()}/s${s.index}/${k}`, status: 'APPROVED', releaseMode: 'ON_APPROVAL',
+            releaseAt: new Date(s.startAt.getTime() - day), uploadedById: ins, reviewedById: head.id, reviewedAt: new Date(s.startAt.getTime() - day), submittedAt: new Date(s.startAt.getTime() - 2 * day),
+          },
+        });
+        approvedItems.push(c.id);
+      }
+    }
+    if (g.status === 'RUNNING') {
+      const next = upcoming?.sessionPlanId ?? null;
+      await tx.contentItem.create({ data: { groupId: g.id, levelId: g.levelId, sessionPlanId: next, type: 'SLIDES', title: 'شرائح الجلسة القادمة', url: `https://learn.example.com/${g.code.toLowerCase()}/next`, status: 'PENDING', releaseMode: 'ON_SESSION', uploadedById: ins, submittedAt: ago(1) } });
+      if (gi % 2 === 0) await tx.contentItem.create({ data: { groupId: g.id, levelId: g.levelId, sessionPlanId: next, type: 'LINK', title: 'تمرين إضافي', url: `https://learn.example.com/${g.code.toLowerCase()}/extra`, status: 'REJECTED', rejectedOnce: true, reviewComment: 'يرجى إضافة وصف للتمرين وخطوات الحل', reviewedById: head.id, reviewedAt: ago(1), releaseMode: 'ON_APPROVAL', uploadedById: ins, submittedAt: ago(2) } });
+      await tx.contentItem.create({ data: { groupId: g.id, levelId: g.levelId, sessionPlanId: next, type: 'VIDEO', title: 'مسودة: فيديو شرح', url: `https://learn.example.com/${g.code.toLowerCase()}/draft`, status: 'DRAFT', releaseMode: 'ON_APPROVAL', uploadedById: ins } });
+      if (upcoming) await tx.contentItem.create({ data: { groupId: g.id, levelId: g.levelId, sessionPlanId: upcoming.sessionPlanId, type: 'LINK', title: 'ملف العمل للجلسة القادمة', url: `https://learn.example.com/${g.code.toLowerCase()}/work`, status: 'APPROVED', releaseMode: 'ON_SESSION', releaseAt: upcoming.startAt, uploadedById: ins, reviewedById: head.id, reviewedAt: ago(1), submittedAt: ago(2) } });
+    }
+    const active = g.enrollments.filter((e) => e.status === 'ACTIVE' || e.status === 'COMPLETED');
+    // content views (progress): ~70%; Mariam viewed most
+    for (const [k, e] of active.entries()) {
+      const share = e.student.nameEn === 'Mariam Hassan' ? 0.8 : ((k * 13) % 10) / 10;
+      for (const id of approvedItems.slice(0, Math.round(approvedItems.length * share))) await tx.contentView.create({ data: { contentItemId: id, studentId: e.studentId } });
+    }
+
+    // ── assignment A1 (past due, graded & APPROVED), A2 (due soon, partial submissions, ungraded)
+    const a1 = await tx.assignment.create({ data: { groupId: g.id, title: 'تكليف 1: تحليل هوية بصرية', instructions: 'اختر علامة تجارية معروفة وحلّل عناصر هويتها البصرية (الشعار، الألوان، الخطوط) في ملف PDF من 3 صفحات.', dueAt: ago(10), maxScore: 10, allowLate: true, latePenaltyPercent: 10, status: 'PUBLISHED', createdById: ins, createdAt: ago(20) } });
+    const a1Batch = await tx.gradeBatch.create({ data: { groupId: g.id, componentKey: 'assignments', sourceType: 'ASSIGNMENT', sourceId: a1.id, title: a1.title, submittedById: ins, submittedAt: ago(7), status: 'APPROVED', decidedById: head.id, decidedAt: ago(6) } });
+    for (const [k, e] of active.entries()) {
+      if (k % 9 === 8) continue; // a few never submitted
+      const score = Math.round(pct(k + gi) / 10);
+      const late = k % 7 === 3;
+      await tx.submission.create({ data: { assignmentId: a1.id, studentId: e.studentId, text: 'مرفق التحليل — تم التركيز على اتساق الألوان والخطوط.', link: `https://drive.example.com/a1/${k}`, submittedAt: late ? ago(9) : ago(11), isLate: late, score, feedback: score >= 8 ? 'عمل ممتاز وتحليل واضح' : 'جيد، يحتاج مزيدًا من الأمثلة', gradedById: ins, gradedAt: ago(8) } });
+      await tx.gradeEntry.create({ data: { groupId: g.id, studentId: e.studentId, componentKey: 'assignments', sourceType: 'ASSIGNMENT', sourceId: a1.id, scorePercent: score * 10 * (late ? 0.9 : 1), status: 'APPROVED', batchId: a1Batch.id, enteredById: ins, approvedById: head.id, approvedAt: ago(6) } });
+    }
+    if (g.status === 'RUNNING') {
+      const a2 = await tx.assignment.create({ data: { groupId: g.id, title: 'تكليف 2: تصميم بوستر', instructions: 'صمّم بوستر لفعالية ثقافية بمقاس A3 باستخدام شبكة تصميم واضحة. سلّم ملف PNG ورابط الملف المصدري.', dueAt: new Date(now + 3 * day), maxScore: 20, allowLate: false, status: 'PUBLISHED', createdById: ins, createdAt: ago(3) } });
+      for (const [k, e] of active.entries()) {
+        if (e.student.nameEn === 'Mariam Hassan' || k % 3 !== 0) continue; // Mariam: pending assignment
+        await tx.submission.create({ data: { assignmentId: a2.id, studentId: e.studentId, link: `https://drive.example.com/a2/${k}`, text: 'البوستر في الرابط المرفق', submittedAt: ago(1) } });
+      }
+      await tx.assignment.create({ data: { groupId: g.id, title: 'تكليف 3: مسودة', instructions: 'سيُنشر لاحقًا.', dueAt: new Date(now + 14 * day), maxScore: 10, createdById: ins } });
+
+      // ── exam E1 (closed, auto-graded): story group → batch SUBMITTED (head inbox); others → DRAFT entries
+      const e1 = await tx.exam.create({ data: { groupId: g.id, title: 'اختبار قصير 1', instructions: 'اختبار من 3 أسئلة — 15 دقيقة.', opensAt: ago(6), closesAt: ago(5), durationMinutes: 15, attempts: 1, shuffle: true, maxScore: 10, status: 'PUBLISHED', createdById: ins } });
+      const q1 = await tx.question.create({ data: { examId: e1.id, type: 'MCQ_SINGLE', text: 'أي نظام ألوان يُستخدم للطباعة؟', options: [{ id: 'a', text: 'RGB' }, { id: 'b', text: 'CMYK' }, { id: 'c', text: 'HSL' }], correct: 'b', points: 4, order: 1 } });
+      const q2 = await tx.question.create({ data: { examId: e1.id, type: 'TRUE_FALSE', text: 'الصور النقطية (Raster) يمكن تكبيرها بلا فقد في الجودة.', correct: false, points: 3, order: 2 } });
+      const q3 = await tx.question.create({ data: { examId: e1.id, type: 'SHORT', text: 'ما اسم البرنامج الأشهر لتحرير الصور من Adobe؟', correct: ['فوتوشوب', 'Photoshop'], points: 3, order: 3 } });
+      const e1Batch = isStory ? await tx.gradeBatch.create({ data: { groupId: g.id, componentKey: 'exams', sourceType: 'EXAM', sourceId: e1.id, title: e1.title, submittedById: ins, submittedAt: ago(1), status: 'SUBMITTED' } }) : null;
+      for (const [k, e] of active.entries()) {
+        if (k % 8 === 7) continue;
+        const right = [k % 4 !== 1, k % 3 !== 2, k % 5 !== 4];
+        const total = (right[0] ? 4 : 0) + (right[1] ? 3 : 0) + (right[2] ? 3 : 0);
+        const at = await tx.examAttempt.create({ data: { examId: e1.id, studentId: e.studentId, startedAt: ago(5.9), expiresAt: new Date(now - 5.9 * day + 15 * 60_000), submittedAt: new Date(now - 5.9 * day + 12 * 60_000), questionOrder: [q2.id, q1.id, q3.id], autoScore: total, totalScore: total, status: 'GRADED' } });
+        await tx.answer.createMany({ data: [
+          { attemptId: at.id, questionId: q1.id, value: right[0] ? 'b' : 'a', awardedPoints: right[0] ? 4 : 0 },
+          { attemptId: at.id, questionId: q2.id, value: right[1] ? false : true, awardedPoints: right[1] ? 3 : 0 },
+          { attemptId: at.id, questionId: q3.id, value: right[2] ? 'فوتوشوب' : 'إليستريتور', awardedPoints: right[2] ? 3 : 0 },
+        ] });
+        await tx.gradeEntry.create({ data: { groupId: g.id, studentId: e.studentId, componentKey: 'exams', sourceType: 'EXAM', sourceId: e1.id, scorePercent: total * 10, status: e1Batch ? 'SUBMITTED' : 'DRAFT', batchId: e1Batch?.id ?? null, enteredById: ins } });
+      }
+      // an exam open now for students to try (Mariam can take it)
+      const e2 = await tx.exam.create({ data: { groupId: g.id, title: 'اختبار قصير 2', opensAt: ago(1), closesAt: new Date(now + 5 * day), durationMinutes: 20, attempts: 2, shuffle: true, maxScore: 10, status: 'PUBLISHED', createdById: ins } });
+      await tx.question.createMany({ data: [
+        { examId: e2.id, type: 'MCQ_MULTI', text: 'أي مما يلي يُعد من مبادئ التصميم؟', options: [{ id: 'a', text: 'التباين' }, { id: 'b', text: 'المحاذاة' }, { id: 'c', text: 'الضغط' }, { id: 'd', text: 'التكرار' }], correct: ['a', 'b', 'd'], points: 4, order: 1 },
+        { examId: e2.id, type: 'TRUE_FALSE', text: 'الشعار الجيد يجب أن يعمل بلون واحد.', correct: true, points: 2, order: 2 },
+        { examId: e2.id, type: 'ESSAY', text: 'اشرح بإيجاز الفرق بين الهوية البصرية والشعار.', points: 4, order: 3 },
+      ] });
+    }
+
+    // ── final projects (completed groups): approved / evaluated / submitted / returned
+    const brief = g.level.briefs[0];
+    if (brief && g.status === 'COMPLETED') {
+      const criteria = await tx.rubricCriterion.findMany({ where: { rubricId: brief.rubricId }, orderBy: { order: 'asc' } });
+      for (const [k, e] of active.entries()) {
+        const kind = k < active.length - 3 ? 'APPROVED' : (['EVALUATED', 'SUBMITTED', 'RETURNED'] as const)[k - (active.length - 3)];
+        const scores = Object.fromEntries(criteria.map((c, j) => [c.id, Math.max(1, Math.round((c.maxScore * pct(k + j + gi)) / 100))]));
+        const wsum = criteria.reduce((s, c) => s + c.weight, 0) || 1;
+        const total = Math.round((criteria.reduce((s, c) => s + (scores[c.id] / c.maxScore) * c.weight, 0) / wsum) * 10000) / 100;
+        const sub = await tx.finalProjectSubmission.create({ data: { groupId: g.id, briefId: brief.id, studentId: e.studentId, link: `https://behance.example.com/project/${g.code.toLowerCase()}-${k}`, notes: 'المشروع كامل مع ملف العرض.', submittedAt: ago(12), version: kind === 'RETURNED' ? 1 : 1 + (k % 2), status: kind } });
+        if (kind === 'SUBMITTED') continue;
+        await tx.finalProjectEvaluation.create({ data: { submissionId: sub.id, evaluatorId: ins, scores, totalPercent: total, passed: total >= 60, comments: 'تنفيذ متقن وفكرة واضحة.', submittedAt: ago(9), ...(kind === 'APPROVED' ? { headReviewerId: head.id, headDecision: 'APPROVED' as const, decidedAt: ago(7) } : kind === 'RETURNED' ? { headReviewerId: head.id, headDecision: 'RETURNED' as const, headComment: 'يرجى إضافة صفحة توضح مراحل التطوير', decidedAt: ago(7) } : {}) } });
+        if (kind === 'APPROVED') await tx.gradeEntry.create({ data: { groupId: g.id, studentId: e.studentId, componentKey: 'finalProject', sourceType: 'FINAL_PROJECT', sourceId: 'final', scorePercent: total, status: 'APPROVED', enteredById: ins, approvedById: head.id, approvedAt: ago(7) } });
+      }
+    }
+
+    // ── messages: Mariam ↔ Karim direct, group thread for the story group
+    if (isStory) {
+      const mariam = active.find((e) => e.student.nameEn === 'Mariam Hassan');
+      if (mariam) {
+        const t = await tx.messageThread.create({ data: { type: 'DIRECT', participants: { create: [{ userId: mariam.student.userId, lastReadAt: ago(0.5) }, { userId: ins, lastReadAt: ago(1) }] } } });
+        await tx.message.createMany({ data: [
+          { threadId: t.id, senderId: mariam.student.userId, body: 'مساء الخير يا بشمهندس، هل يمكن تسليم التكليف الثاني بصيغة PDF؟', sentAt: ago(1.2) },
+          { threadId: t.id, senderId: ins, body: 'أهلًا مريم، نعم PDF مقبول مع رابط الملف المصدري.', sentAt: ago(1.1) },
+          { threadId: t.id, senderId: mariam.student.userId, body: 'تمام، شكرًا جزيلًا!', sentAt: ago(0.6) },
+        ] });
+      }
+      const gt = await tx.messageThread.create({ data: { type: 'GROUP', groupId: g.id, participants: { create: [{ userId: ins }, ...active.map((e) => ({ userId: e.student.userId }))] } } });
+      await tx.message.create({ data: { threadId: gt.id, senderId: ins, body: 'تذكير: موعد تسليم التكليف الثاني بعد 3 أيام. بالتوفيق للجميع!', sentAt: ago(0.8) } });
+    }
   }
 }
 

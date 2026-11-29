@@ -47,6 +47,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "exceljs": "^4.4.0",
+    "file-type": "^19.6.0",
     "lucide-react": "^1.84.0",
     "next": "15.5.29",
     "next-intl": "4.16.2",

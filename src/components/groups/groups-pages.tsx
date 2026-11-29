@@ -1,3 +1,4 @@
+import { GroupTabsNav } from '@/components/academic/group-tabs';
 import { getTranslations } from 'next-intl/server';
 import { Plus } from 'lucide-react';
 import { Card, CardHeader, PageHeader } from '@/components/ui/card';
@@ -104,6 +105,7 @@ export async function GroupDetailPage({ ctx, locale, base, id }: { ctx: UserCtx;
         description={`${ar ? g.level.program.nameAr : g.level.program.nameEn} — ${ar ? g.level.nameAr : g.level.nameEn}`}
         actions={<A className="text-primary-600 font-medium" href={base}>{t('common.backToList')}</A>}
       />
+      <GroupTabsNav user={ctx.user} base={base} id={g.id} active="overview" />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_2fr]">
         <div className="flex flex-col gap-4">
           <Card>

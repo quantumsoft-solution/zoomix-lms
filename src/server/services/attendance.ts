@@ -14,6 +14,7 @@ import { withIdempotency } from '../core/idempotency';
 import { getSettings } from '../settings';
 import { notify } from './notifications';
 import { markSessionHeldTx } from './groups';
+import { releaseOnSessionTx } from './content';
 
 export const OWNS = ['attendance', 'enrollment'] as const;
 
@@ -126,7 +127,10 @@ export async function saveAttendance(ctx: UserCtx, input: SaveAttendanceInput) {
           changed++;
         }
       }
-      if (s.status === 'SCHEDULED' || s.status === 'MAKEUP') await markSessionHeldTx(tx, s.id, s.actualStartAt ?? new Date());
+      if (s.status === 'SCHEDULED' || s.status === 'MAKEUP') {
+        await markSessionHeldTx(tx, s.id, s.actualStartAt ?? new Date());
+        await releaseOnSessionTx(tx, s.groupId, s.sessionPlanId); // M8: ON_SESSION content opens when the session is held
+      }
       await updateAbsenceFlags(tx, s.groupId, s.group.level.sessionsCount, s.group.level.absenceLimitPercent ?? settings['attendance.absenceLimitPercent'], settings['attendance.absenceWarningRatio']);
       return { saved: input.marks.length, changed };
     }),

@@ -86,3 +86,20 @@
 - Production SMTP and S3 are not configured yet: emails are logged, and exports aren't durable.
 - The receipt PDF is produced by browser print (D43); server-side PDF archiving comes in Phase 4.
 - The k6 peak test against staging is still pending (the script is ready).
+
+## Phase 3 — Academic: content, assessments, grades, final projects, messaging
+**New assets / entry points:** content files (`/api/uploads`, `/api/files`), exam answer keys, grades and grade batches, final-project evaluations, message threads.
+
+| STRIDE | Threat | Mitigation | Test |
+|---|---|---|---|
+| S | Forged download link / link sharing | HMAC-signed `/api/files` URLs, 5-min TTL, key must carry the tenant prefix; a URL is issued only after the content scope check | content: unapproved file → 404; foreign-tenant key refused |
+| T | Student edits their score, or answers after the time is up | Scores are written by the server only; the timer is server-side (`expiresAt`); saving after expiry finalizes the attempt and is rejected | exam test (`noAttemptsLeft`, `attemptExpired`) |
+| T | Instructor approves their own grades, content or final-project evaluation | `assertNotSelfApproval` on content, batches (submitter and every entry author) and final projects; the instructor has no approve grant (403) | academic tests + e2e approvals 404 for the instructor |
+| R | A grade is changed silently after approval | Only an Admin can amend: needs step-up and a reason, is audited before/after, keeps APPROVED with `amended=true`, uses an optimistic version | `adminAmendGrade` test |
+| I | Answer keys leak to students | The player payload drops `correct`; an e2e check scans the page HTML for a `correct` key | e2e J-S4 |
+| I | Unapproved grades or content visible to students; classmates' grades | Scope SELF reads only APPROVED + released + ACTIVE enrollment; the student gradebook shows the student's own row only (D47) | academic tests + e2e J-S5 |
+| I | Receptionist reads academic data | No grants on content, assessments, grades or final projects; no group tabs; the crawler covers every new route | e2e crawler + segregation test |
+| E | Student messages arbitrary staff / other students | Direct threads only with a current instructor (D48), re-checked on every send; a thread is readable only by its participants | messaging tests (incl. cross-tenant) |
+| D | Large or malicious uploads | Size cap (4 MB on the DB driver, 200 MB on S3), MIME allowlist + magic bytes, virus-scan hook, per-user upload rate limit | upload unit tests |
+
+**Residual / follow-ups:** the virus-scan hook is a no-op until a scanner (ClamAV) is configured. The DB file driver is a stopgap until production S3 is configured.

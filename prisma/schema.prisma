@@ -1671,3 +1671,17 @@ model BackgroundJob {
   @@index([academyId, createdById, createdAt])
   @@index([academyId, type, status])
 }
+
+/**
+ * DB-backed object storage fallback (no S3 configured) — tenant table, RLS like all others (DECISIONS D45).
+ */
+model StoredObject {
+  key         String   @id // "{academyId}/{purpose}/{uuid}.ext"
+  academyId   String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+
+  @@index([academyId, createdAt])
+}
