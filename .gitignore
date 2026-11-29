@@ -11,3 +11,5 @@ coverage
 .demo-totp.json
 reports/
 .e2e-totp-steps.json
+.vercel
+.env*

@@ -52,8 +52,16 @@ export const consoleSmsChannel: MessagingChannel = {
 
 export const consoleWhatsAppChannel: MessagingChannel = { ...consoleSmsChannel, name: 'whatsapp' };
 
+/** No SMTP configured (e.g. a fresh deployment): log instead of failing and retrying forever. */
+export const consoleEmailChannel: MessagingChannel = {
+  name: 'email',
+  async send(msg) {
+    log.info('email.console', { to: msg.to.replace(/^(.).*(@.*)$/, '$1•••$2'), subject: msg.subject });
+  },
+};
+
 export function channelFor(name: string): MessagingChannel {
-  if (name === 'email') return emailChannel;
+  if (name === 'email') return process.env.SMTP_HOST ? emailChannel : consoleEmailChannel;
   if (name === 'whatsapp') return consoleWhatsAppChannel;
   return consoleSmsChannel;
 }

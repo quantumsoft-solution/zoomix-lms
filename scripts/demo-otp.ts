@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import { totpNow } from '../src/server/security/totp';
 
-if (process.env.NODE_ENV === 'production') throw new Error('demo:otp is dev-only');
+const FILE = process.env.SEED_TOTP_FILE || '.demo-totp.json';
 const email = process.argv[2];
-const secrets: Record<string, string> = fs.existsSync('.demo-totp.json') ? JSON.parse(fs.readFileSync('.demo-totp.json', 'utf8')) : {};
+const secrets: Record<string, string> = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : {};
 const entries = Object.entries(secrets).filter(([k]) => !email || k.endsWith(`:${email}`));
 if (!entries.length) {
   console.error('No demo TOTP secret found. Run pnpm db:seed first. Known:', Object.keys(secrets).join(', '));
