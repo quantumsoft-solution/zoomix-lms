@@ -1,0 +1,28 @@
+name: zoomix
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: zoomix
+      POSTGRES_PASSWORD: zoomix
+      POSTGRES_DB: zoomix
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zoomix"]
+      interval: 3s
+      retries: 20
+  s3:
+    # S3-compatible object storage for dev (MinIO images are no longer publicly pullable — see DECISIONS D17)
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -s3.port=9000 -dir=/data
+    ports: ["9000:9000"]
+    volumes: [s3data:/data]
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+volumes:
+  pgdata:
+  s3data:

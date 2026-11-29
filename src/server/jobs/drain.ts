@@ -1,0 +1,70 @@
+/**
+ * Serverless job draining (Vercel has no long-running worker): fetch + run jobs for a time budget.
+ * Same handlers, same retries/DLQ semantics (pg-boss fail() → retry with backoff → dead letter).
+ */
+import { ensureQueue, getBoss } from './boss';
+import { handlers } from './handlers';
+import { log } from '../observability/logger';
+
+let registered = false;
+async function registerAll() {
+  if (registered) return;
+  await import('../services/users-import');
+  await import('../services/audit-log');
+  registered = true;
+}
+
+export async function drainQueues(budgetMs = 20_000, only?: string[]) {
+  await registerAll();
+  const boss = await getBoss();
+  const deadline = Date.now() + budgetMs;
+  let processed = 0;
+  for (const name of only ?? Object.keys(handlers)) {
+    await ensureQueue(name);
+    while (Date.now() < deadline) {
+      const jobs = await boss.fetch(name, { batchSize: 5 });
+      if (!jobs?.length) break;
+      for (const job of jobs) {
+        try {
+          const data = job.data as { academyId?: string };
+          if (!data?.academyId) throw new Error('job without academyId → DLQ (docs/15 §4.4)');
+          await handlers[name](job.data as never);
+          await boss.complete(name, job.id);
+          processed++;
+        } catch (e) {
+          await boss.fail(name, job.id, { message: e instanceof Error ? e.message : String(e) });
+          log.warn('jobs.failed', { name, jobId: job.id });
+        }
+      }
+    }
+  }
+  return processed;
+}
+
+/** Enqueue one outbox relay per active academy (singleton per 30s window). */
+export async function enqueueRelays() {
+  const { rootPrisma } = await import('../db/prisma');
+  const { enqueue } = await import('./enqueue');
+  const academies = await rootPrisma.academy.findMany({ where: { status: { in: ['ACTIVE', 'ONBOARDING', 'SUSPENDED'] } }, select: { id: true }, take: 1000 });
+  const win = Math.floor(Date.now() / 30_000);
+  for (const a of academies) await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
+}
+
+/** Serverless mode: after a successful action, relay this academy's outbox and drain queues (non-blocking). */
+export async function afterActionDrain(academyId: string) {
+  if (process.env.JOBS_INLINE_DRAIN !== '1') return;
+  try {
+    const { after } = await import('next/server');
+    after(async () => {
+      try {
+        const { enqueue } = await import('./enqueue');
+        await enqueue('outbox.relay', { academyId }, { singletonKey: `relay:${academyId}:${Math.floor(Date.now() / 5_000)}` });
+        await drainQueues(15_000);
+      } catch (e) {
+        log.warn('jobs.inline_drain_failed', { err: e instanceof Error ? e.message : String(e) });
+      }
+    });
+  } catch {
+    /* not in a request scope */
+  }
+}

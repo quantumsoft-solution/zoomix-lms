@@ -1,0 +1,60 @@
+# Threat model (STRIDE) — per phase
+
+## Phase 0 — Foundation: tenancy, auth core, shell
+**New assets / entry points:**
+- Host-based tenant resolution; login, 2FA, password change/reset forms.
+- `AuthSession` cookies; `/api/health/*`; `/dev/ui` (dev only).
+- Platform tables (Academy, PlatformUser).
+- The DB roles `zoomix` (owner) and `zoomix_app`.
+
+| STRIDE | Abuse case | Mitigation | Evidence |
+|---|---|---|---|
+| **S**poofing | Credential stuffing / brute force | argon2id; per-account failure rate limit (10/15 min) + per-IP (100/15 min); progressive delay; lockout after 5; mandatory TOTP for Admin/Manager | `tests/auth.test.ts` (lockout, rate limit, 2FA) |
+| S | Replaying academy A's session on academy B | Session lookup runs in B's RLS context; host-only cookies | `tests/tenancy/isolation.test.ts`, e2e "academy B" |
+| S | Spoofed `Host` header to pick a tenant | Only selects the tenant; still needs that tenant's session; unknown hosts → 404 | e2e + curl smoke |
+| **T**ampering | Writing rows into another academy | RLS `WITH CHECK` + DB default `academyId` from context | isolation test "WITH CHECK" |
+| T | Altering the audit trail | App role has INSERT/SELECT only + append-only trigger | isolation test "append-only" |
+| **R**epudiation | Denying a sensitive action | AuditLog with actor, role, impersonator, IP, UA, requestId | `audit()` helper |
+| **I**nfo disclosure | Cross-tenant reads via an app bug | 3 layers: scopeWhere(academyId) + RLS FORCE + no-context = zero rows | isolation suite (66 tables) |
+| I | User enumeration on login/reset | Generic errors, dummy hash timing, identical reset response | auth tests |
+| I | Stack traces / PII in logs | Branded error page (digest only); logger redaction | `error.tsx`, `logger.ts` |
+| I | Secrets at rest (TOTP, national ID) | AES-256-GCM keyring with explicit tag length; HMAC lookups | security tests |
+| **D**oS | Login/reset flooding, one tenant starving others | Rate limits keyed by academy + IP/account | `rate-limit.ts` |
+| **E**levation | Using another role's area/API | Area guard + module guard → 404; matrix tested cell by cell | `permissions.test.ts`, e2e 404 test |
+| E | App DB user bypassing RLS | `zoomix_app` NOSUPERUSER NOBYPASSRLS | isolation test "cannot bypass" |
+| T | CSRF on Server Actions | Next.js Origin/Host check + SameSite=Lax | e2e "CSRF: a cross-origin Server Action call is aborted" |
+| E | XSS / script injection | Nonce CSP with `strict-dynamic`, React escaping, `frame-ancestors 'none'` | curl header check |
+
+**Residual risk / follow-ups:**
+- The dev 2FA demo secrets file (`.demo-totp.json`, git-ignored, dev only).
+- CSP `style-src 'unsafe-inline'` (needed by Next/Tailwind runtime styles); re-evaluate in Phase 6.
+- ZAP baseline run 2026-11-29: 0 FAIL. The two accepted alerts are listed in `ops/zap-baseline.conf`, each with its evidence.
+
+## Phase 1 — Foundation: users, branches, programs, groups, audit, settings, platform console
+**New assets / entry points:**
+- 20 guarded Server Actions; route handlers for the import template, job status and job download.
+- Excel upload; the S3 object store; pg-boss queues; the outbox relay.
+- The platform console host with its own identity store.
+
+| STRIDE | Abuse case | Mitigation | Evidence |
+|---|---|---|---|
+| E | Receptionist creating staff accounts | Service-level rule (STUDENT only, own branch) → 403 | `users.test.ts` |
+| E | Privilege escalation via role change | Admin only, never on self, step-up, reason, audit, revokes the target's sessions | `users.test.ts`, e2e step-up journey |
+| E | Head assigning instructors outside supervision | `assertAssignable` → `instructorNotSupervised` | `groups-programs.test.ts` |
+| E | Head editing prices | Field-level split (D35) → `commercialFieldsOnly` | `groups-programs.test.ts` |
+| I | IDOR on users/groups/rooms by ID | Scoped lookups → 404 (foreign branch, foreign academy) | users/groups/system tests |
+| I | Excel formula injection / malicious xlsx | Magic bytes (PK zip), formulas rejected, 5 MB cap, 5,000-row cap; export cells escaped | `users.test.ts` formula test, `safeCell` |
+| I | Cross-tenant file access | Keys `{academyId}/…`; the signer rejects foreign prefixes and `..`; 5-min URLs; creator-only download | `system.test.ts` storage |
+| T | Double submit (create user/group) | Idempotency keys per form | users & groups idempotency tests |
+| T | Lost update on settings | Per-key version → ConflictError | `system.test.ts` settings |
+| R | Denying a settings/role/branch change | Audit with before/after/reason/requestId; viewer + export (step-up) | audit viewer, `system.test.ts` |
+| D | Import or export blocking requests | Both run as pg-boss jobs with progress, retries, DLQ | worker smoke test, `runImportJob` idempotent re-run test |
+| D | A provider outage breaking user creation | Notifications go through the outbox; relay retries with backoff | outbox smoke: 18 events SENT, 9 emails in Mailpit |
+| S | Platform operator account takeover | Separate identity; mandatory TOTP; lockout; failure-only rate limit; strict cookie | platform e2e |
+| E | Platform reading academy data | Console shows aggregates only (counts); no academy module grants | `system.test.ts` usage keys |
+| E | Queue schema as an escalation path | App role owns only `pgboss` (no tenant data); no CREATE on the database | migration `pgboss_schema` |
+
+**Residual / follow-ups:**
+- Impersonation is not built yet (Phase 4).
+- Tenant data export/deletion jobs come in Phase 4; Phase 1 only sets the `PENDING_DELETION` state with its 30-day grace period.
+- The ZAP baseline currently crawls the public and login pages only. Authenticated ZAP scans are planned for Phase 6.

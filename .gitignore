@@ -1,0 +1,13 @@
+node_modules
+.next
+.env
+.env.local
+*.tsbuildinfo
+next-env.d.ts
+playwright-report
+test-results
+coverage
+.DS_Store
+.demo-totp.json
+reports/
+.e2e-totp-steps.json

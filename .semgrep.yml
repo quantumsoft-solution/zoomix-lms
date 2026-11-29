@@ -1,0 +1,17 @@
+rules:
+  - id: no-query-raw-unsafe-in-app
+    message: "$queryRawUnsafe/$executeRawUnsafe are banned in app code (docs/12 §3). Use tagged templates."
+    severity: ERROR
+    languages: [typescript]
+    paths: { include: ["src/"] }
+    pattern-either:
+      - pattern: $X.$queryRawUnsafe(...)
+      - pattern: $X.$executeRawUnsafe(...)
+  - id: no-root-prisma-in-services
+    message: "rootPrisma has no tenant context; services must use ctx.db / tenantTx (docs/15 §4)."
+    severity: ERROR
+    languages: [typescript]
+    paths:
+      include: ["src/server/services/", "src/app/"]
+      exclude: ["src/app/api/health/"]
+    pattern: rootPrisma.$M.$F(...)

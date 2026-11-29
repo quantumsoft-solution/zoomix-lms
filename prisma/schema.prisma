@@ -1,0 +1,1673 @@
+// ZOOMIX Academy LMS — data model (docs/04-data-model.md)
+// Money: Int minor units (piasters) + currency. Dates: UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // app role zoomix_app (RLS enforced)
+  directUrl = env("MIGRATE_DATABASE_URL") // owner role, migrations only
+}
+
+// ───────────────────────── Enums ─────────────────────────
+enum Role {
+  ADMIN
+  MANAGER
+  HEAD_INSTRUCTOR
+  INSTRUCTOR
+  RECEPTIONIST
+  STUDENT
+}
+
+enum DeliveryMode {
+  IN_PERSON
+  ONLINE
+  HYBRID
+}
+
+enum AttendanceMode {
+  IN_PERSON
+  ONLINE
+}
+
+enum RoomType {
+  CLASSROOM
+  LAB
+  STUDIO
+}
+
+enum GroupStatus {
+  PLANNED
+  OPEN
+  RUNNING
+  COMPLETED
+  CANCELLED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  TRANSFERRED
+  WITHDRAWN
+  COMPLETED
+  FAILED
+}
+
+enum WaitingStatus {
+  WAITING
+  OFFERED
+  PLACED
+  EXPIRED
+}
+
+enum SessionStatus {
+  SCHEDULED
+  HELD
+  CANCELLED
+  MAKEUP
+}
+
+enum BookingPurpose {
+  SESSION
+  MAKEUP
+  EVENT
+  OTHER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum RequestSource {
+  PUBLIC_FORM
+  WALK_IN
+  PHONE
+}
+
+enum RequestStatus {
+  NEW
+  CONTACTED
+  PLACEMENT_SCHEDULED
+  ACCEPTED
+  ENROLLED
+  REJECTED
+  CANCELLED
+}
+
+enum ContentType {
+  FILE
+  SLIDES
+  VIDEO
+  LINK
+  RECORDING
+}
+
+enum ContentStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReleaseMode {
+  ON_APPROVAL
+  ON_SESSION
+  AT_DATE
+}
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum QuestionType {
+  MCQ_SINGLE
+  MCQ_MULTI
+  TRUE_FALSE
+  SHORT
+  ESSAY
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+}
+
+enum FinalProjectStatus {
+  NOT_SUBMITTED
+  SUBMITTED
+  EVALUATED
+  APPROVED
+  RETURNED
+}
+
+enum HeadDecision {
+  APPROVED
+  RETURNED
+}
+
+enum GradeComponentType {
+  ASSIGNMENTS
+  EXAMS
+  FINAL_PROJECT
+  ATTENDANCE
+  PARTICIPATION
+}
+
+enum GradeSourceType {
+  ASSIGNMENT
+  EXAM
+  FINAL_PROJECT
+  ATTENDANCE
+  MANUAL
+}
+
+enum GradeStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  RETURNED
+}
+
+enum DiscountType {
+  NONE
+  PERCENT
+  FIXED
+}
+
+enum DiscountStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PlanType {
+  FULL
+  INSTALLMENTS
+}
+
+enum InstallmentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  OVERDUE
+  WAIVED
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  WALLET
+  CARD_POS
+  OTHER
+}
+
+enum CertificateStatus {
+  ELIGIBLE
+  NOMINATED
+  APPROVED
+  REJECTED
+  ISSUED
+  HANDED_OVER
+  REVOKED
+}
+
+enum ThreadType {
+  DIRECT
+  GROUP
+}
+
+enum KpiCycleType {
+  MONTHLY
+  QUARTERLY
+  TERM
+}
+
+enum KpiCycleStatus {
+  OPEN
+  CALCULATED
+  PUBLISHED
+}
+
+// ───────────────────────── 1. Organization ─────────────────────────
+model Setting {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  version   Int      @default(0)
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([academyId, key])
+}
+
+model Branch {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String   @id @default(cuid())
+  code      String
+  nameAr    String
+  nameEn    String
+  address   String?
+  phone     String?
+  mapUrl    String?
+  isOnline  Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  rooms            Room[]
+  users            User[]                @relation("UserBranch")
+  students         StudentProfile[]      @relation("StudentHomeBranch")
+  groups           Group[]
+  travelFrom       BranchTravel[]        @relation("TravelFrom")
+  travelTo         BranchTravel[]        @relation("TravelTo")
+  payments         Payment[]
+  receiptSequences ReceiptSequence[]
+  requests         RegistrationRequest[]
+  instructors      InstructorBranch[]
+  waiting          WaitingListEntry[]
+
+  @@unique([academyId, code])
+  @@index([academyId])
+}
+
+model BranchTravel {
+  academyId    String @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id           String @id @default(cuid())
+  fromBranchId String
+  toBranchId   String
+  minutes      Int
+  fromBranch   Branch @relation("TravelFrom", fields: [fromBranchId], references: [id])
+  toBranch     Branch @relation("TravelTo", fields: [toBranchId], references: [id])
+
+  @@unique([fromBranchId, toBranchId])
+  @@index([academyId])
+}
+
+model Room {
+  academyId String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String    @id @default(cuid())
+  branchId  String
+  name      String
+  nameEn    String?
+  capacity  Int
+  type      RoomType  @default(CLASSROOM)
+  equipment String[]
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  branch   Branch        @relation(fields: [branchId], references: [id])
+  groups   Group[]
+  sessions Session[]
+  bookings RoomBooking[]
+
+  @@index([academyId, branchId, isActive])
+}
+
+// ───────────────────────── 2. Users ─────────────────────────
+model User {
+  academyId          String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                 String    @id @default(cuid())
+  email              String?
+  phone              String?
+  passwordHash       String
+  role               Role
+  branchId           String?
+  locale             String    @default("ar")
+  isActive           Boolean   @default(true)
+  isDemo             Boolean   @default(false)
+  lastLoginAt        DateTime?
+  mustChangePassword Boolean   @default(true)
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  supervisesAll      Boolean   @default(false) // HEAD_INSTRUCTOR only
+  emailVerifiedAt    DateTime?
+  phoneVerifiedAt    DateTime?
+  totpSecretEnc      String? // AES-256-GCM (docs/12 §4.3)
+  totpEnabledAt      DateTime?
+  totpLastStep       Int?
+  passwordChangedAt  DateTime?
+  deletedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  branch             Branch?              @relation("UserBranch", fields: [branchId], references: [id])
+  sessions           AuthSession[]
+  resetTokens        PasswordResetToken[]
+  studentProfile     StudentProfile?
+  instructorProfile  InstructorProfile?   @relation("InstructorUser")
+  staffProfile       StaffProfile?
+  supervisedProfiles InstructorProfile[]  @relation("Supervisor")
+  instructedGroups   Group[]              @relation("GroupInstructor")
+  instructedSessions Session[]            @relation("SessionInstructor")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  kpiResults         KpiResult[]          @relation("KpiInstructor")
+
+  @@unique([academyId, email])
+  @@unique([academyId, phone])
+  @@index([academyId, role, branchId])
+}
+
+model AuthSession {
+  academyId            String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                   String    @id // sha256 of the cookie token
+  userId               String
+  createdAt            DateTime  @default(now())
+  lastSeenAt           DateTime  @default(now())
+  expiresAt            DateTime
+  ip                   String?
+  userAgent            String?
+  absoluteExpiresAt    DateTime?
+  twoFactorPending     Boolean   @default(false)
+  stepUpAt             DateTime?
+  impersonatorId       String? // PlatformUser.id when this is a support session
+  impersonationGrantId String?
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([academyId, userId])
+}
+
+model PasswordResetToken {
+  academyId String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String    @id // sha256 of token
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([academyId])
+}
+
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String // ip or identifier for rate limiting
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+model StudentProfile {
+  academyId      String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  studentCode    String
+  nameAr         String
+  nameEn         String
+  birthDate      DateTime?
+  gender         String?
+  nationalIdEnc  String? // AES-256-GCM
+  nationalIdHash String? // HMAC for uniqueness/duplicate check
+  guardianName   String?
+  guardianPhone  String?
+  source         String?
+  notes          String?
+  homeBranchId   String
+  photoUrl       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user            User                     @relation(fields: [userId], references: [id])
+  homeBranch      Branch                   @relation("StudentHomeBranch", fields: [homeBranchId], references: [id])
+  enrollments     Enrollment[]
+  waiting         WaitingListEntry[]
+  placementTests  PlacementTest[]
+  submissions     Submission[]
+  attempts        ExamAttempt[]
+  fpSubmissions   FinalProjectSubmission[]
+  grades          GradeEntry[]
+  contentViews    ContentView[]
+  followUps       FollowUpNote[]
+  surveyResponses SurveyResponse[]
+  requests        RegistrationRequest[]
+
+  @@unique([academyId, nationalIdHash])
+  @@unique([academyId, studentCode])
+  @@index([academyId, homeBranchId])
+}
+
+model InstructorProfile {
+  academyId    String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  nameAr       String
+  nameEn       String
+  specialties  String[]
+  supervisorId String?
+  hourlyRate   Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User               @relation("InstructorUser", fields: [userId], references: [id])
+  supervisor User?              @relation("Supervisor", fields: [supervisorId], references: [id])
+  branches   InstructorBranch[]
+
+  @@index([academyId])
+}
+
+model InstructorBranch {
+  academyId           String            @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  instructorProfileId String
+  branchId            String
+  instructor          InstructorProfile @relation(fields: [instructorProfileId], references: [id], onDelete: Cascade)
+  branch              Branch            @relation(fields: [branchId], references: [id])
+
+  @@id([instructorProfileId, branchId])
+  @@index([academyId])
+}
+
+model StaffProfile {
+  academyId String  @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String  @id @default(cuid())
+  userId    String  @unique
+  nameAr    String
+  nameEn    String
+  title     String?
+  user      User    @relation(fields: [userId], references: [id])
+
+  @@index([academyId])
+}
+
+// ───────────────────────── 3. Academic structure ─────────────────────────
+model Program {
+  academyId     String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String    @id @default(cuid())
+  code          String
+  slug          String
+  nameAr        String
+  nameEn        String
+  descriptionAr String?
+  descriptionEn String?
+  category      String?
+  coverUrl      String?
+  isActive      Boolean   @default(true)
+  deletedAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  levels   Level[]
+  requests RegistrationRequest[]
+
+  @@unique([academyId, code])
+  @@unique([academyId, slug])
+  @@index([academyId])
+}
+
+model Level {
+  academyId            String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                   String   @id @default(cuid())
+  programId            String
+  order                Int
+  nameAr               String
+  nameEn               String
+  durationWeeks        Int
+  sessionsCount        Int
+  defaultCapacity      Int
+  price                Int // minor units
+  currency             String   @default("EGP")
+  minAttendancePercent Int      @default(75)
+  minFinalGradePercent Int      @default(60)
+  requiresFinalProject Boolean  @default(true)
+  absenceLimitPercent  Int? // null → academy default
+  gradeScheme          Json // [{key,nameAr,nameEn,type,weight}]
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  program          Program               @relation(fields: [programId], references: [id])
+  sessionPlans     SessionPlan[]
+  prerequisites    LevelPrerequisite[]   @relation("LevelPrereq")
+  requiredBy       LevelPrerequisite[]   @relation("RequiredLevel")
+  groups           Group[]
+  briefs           FinalProjectBrief[]
+  waiting          WaitingListEntry[]
+  placementTests   PlacementTest[]       @relation("PlacementLevel")
+  placementResults PlacementTest[]       @relation("PlacementResultLevel")
+  content          ContentItem[]
+  requests         RegistrationRequest[]
+
+  @@unique([programId, order])
+  @@index([academyId])
+}
+
+model LevelPrerequisite {
+  academyId                String  @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                       String  @id @default(cuid())
+  levelId                  String
+  requiredLevelId          String
+  allowPlacementTestBypass Boolean @default(true)
+  level                    Level   @relation("LevelPrereq", fields: [levelId], references: [id])
+  requiredLevel            Level   @relation("RequiredLevel", fields: [requiredLevelId], references: [id])
+
+  @@unique([levelId, requiredLevelId])
+  @@index([academyId])
+}
+
+model SessionPlan {
+  academyId       String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id              String   @id @default(cuid())
+  levelId         String
+  order           Int
+  titleAr         String
+  titleEn         String
+  objectives      String?
+  durationMinutes Int      @default(120)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  level    Level         @relation(fields: [levelId], references: [id])
+  sessions Session[]
+  content  ContentItem[]
+
+  @@unique([levelId, order])
+  @@index([academyId])
+}
+
+model Rubric {
+  academyId   String              @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String              @id @default(cuid())
+  name        String
+  passPercent Int? // D10
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  criteria    RubricCriterion[]
+  briefs      FinalProjectBrief[]
+
+  @@index([academyId])
+}
+
+model RubricCriterion {
+  academyId   String  @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String  @id @default(cuid())
+  rubricId    String
+  nameAr      String
+  nameEn      String
+  description String?
+  maxScore    Int
+  weight      Int
+  order       Int     @default(0)
+  rubric      Rubric  @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+
+  @@index([academyId])
+}
+
+model FinalProjectBrief {
+  academyId          String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                 String   @id @default(cuid())
+  levelId            String   @unique // one brief per level
+  titleAr            String
+  titleEn            String
+  description        String
+  attachments        Json     @default("[]")
+  deadlineOffsetDays Int      @default(14)
+  rubricId           String
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  level       Level                    @relation(fields: [levelId], references: [id])
+  rubric      Rubric                   @relation(fields: [rubricId], references: [id])
+  submissions FinalProjectSubmission[]
+
+  @@index([academyId])
+}
+
+// ───────────────────────── 4. Admissions ─────────────────────────
+model RegistrationRequest {
+  academyId         String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                String        @id @default(cuid())
+  source            RequestSource
+  name              String
+  phone             String
+  email             String?
+  programId         String
+  levelId           String?
+  preferredBranchId String?
+  preferredMode     DeliveryMode?
+  preferredTime     String?
+  status            RequestStatus @default(NEW)
+  assignedToId      String?
+  notes             Json          @default("[]")
+  studentId         String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  program         Program         @relation(fields: [programId], references: [id])
+  level           Level?          @relation(fields: [levelId], references: [id])
+  preferredBranch Branch?         @relation(fields: [preferredBranchId], references: [id])
+  student         StudentProfile? @relation(fields: [studentId], references: [id])
+  placementTests  PlacementTest[]
+
+  @@index([academyId, preferredBranchId, status])
+}
+
+model PlacementTest {
+  academyId     String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String   @id @default(cuid())
+  requestId     String?
+  studentId     String?
+  levelId       String
+  scheduledAt   DateTime
+  score         Int?
+  resultLevelId String?
+  passed        Boolean?
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  request     RegistrationRequest? @relation(fields: [requestId], references: [id])
+  student     StudentProfile?      @relation(fields: [studentId], references: [id])
+  level       Level                @relation("PlacementLevel", fields: [levelId], references: [id])
+  resultLevel Level?               @relation("PlacementResultLevel", fields: [resultLevelId], references: [id])
+
+  @@index([academyId])
+}
+
+// ───────────────────────── 5. Groups & schedule ─────────────────────────
+model Group {
+  academyId            String       @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  version              Int          @default(0)
+  id                   String       @id @default(cuid())
+  code                 String
+  levelId              String
+  branchId             String
+  deliveryMode         DeliveryMode
+  capacity             Int
+  instructorId         String?
+  defaultRoomId        String?
+  defaultMeetingUrl    String?
+  startDate            DateTime
+  endDate              DateTime?
+  schedulePattern      Json // [{weekday 0=Sun..6=Sat, startTime "18:00", endTime "20:00"}]
+  status               GroupStatus  @default(PLANNED)
+  gradeSchemeSnapshot  Json
+  finalProjectDeadline DateTime?
+  deletedAt            DateTime?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  level         Level                    @relation(fields: [levelId], references: [id])
+  branch        Branch                   @relation(fields: [branchId], references: [id])
+  instructor    User?                    @relation("GroupInstructor", fields: [instructorId], references: [id])
+  defaultRoom   Room?                    @relation(fields: [defaultRoomId], references: [id])
+  enrollments   Enrollment[]             @relation("EnrollmentGroup")
+  transfersIn   Enrollment[]             @relation("TransferTarget")
+  sessions      Session[]
+  waiting       WaitingListEntry[]
+  content       ContentItem[]
+  assignments   Assignment[]
+  exams         Exam[]
+  fpSubmissions FinalProjectSubmission[]
+  grades        GradeEntry[]
+  gradeBatches  GradeBatch[]
+  threads       MessageThread[]
+  surveyRounds  SurveyRound[]
+
+  @@unique([academyId, code])
+  @@index([academyId, branchId, status])
+  @@index([academyId, instructorId])
+  @@index([academyId, levelId])
+}
+
+model Enrollment {
+  academyId            String           @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                   String           @id @default(cuid())
+  studentId            String
+  groupId              String
+  enrolledAt           DateTime         @default(now())
+  attendanceMode       AttendanceMode   @default(IN_PERSON)
+  status               EnrollmentStatus @default(ACTIVE)
+  transferredToGroupId String?
+  absenceWarnedAt      DateTime?
+  absenceExceeded      Boolean          @default(false)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+
+  student       StudentProfile @relation(fields: [studentId], references: [id])
+  group         Group          @relation("EnrollmentGroup", fields: [groupId], references: [id])
+  transferredTo Group?         @relation("TransferTarget", fields: [transferredToGroupId], references: [id])
+  attendance    Attendance[]
+  feePlan       FeePlan?
+  certificate   Certificate?
+
+  @@unique([studentId, groupId])
+  @@index([academyId, groupId, status])
+  @@index([academyId, studentId])
+}
+
+model WaitingListEntry {
+  academyId String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String        @id @default(cuid())
+  levelId   String
+  branchId  String?
+  groupId   String?
+  studentId String
+  position  Int
+  status    WaitingStatus @default(WAITING)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  level   Level          @relation(fields: [levelId], references: [id])
+  branch  Branch?        @relation(fields: [branchId], references: [id])
+  group   Group?         @relation(fields: [groupId], references: [id])
+  student StudentProfile @relation(fields: [studentId], references: [id])
+
+  @@index([academyId, groupId, status, position])
+}
+
+model Session {
+  academyId             String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                    String        @id @default(cuid())
+  groupId               String
+  sessionPlanId         String?
+  index                 Int
+  date                  DateTime // academy-local date at 00:00 UTC
+  startAt               DateTime
+  endAt                 DateTime
+  roomId                String?
+  meetingUrl            String?
+  recordingUrl          String?
+  status                SessionStatus @default(SCHEDULED)
+  makeupOfSessionId     String?
+  cancelReason          String?
+  cancelledByInstructor Boolean       @default(false)
+  actualStartAt         DateTime?
+  instructorId          String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  group       Group         @relation(fields: [groupId], references: [id])
+  sessionPlan SessionPlan?  @relation(fields: [sessionPlanId], references: [id])
+  room        Room?         @relation(fields: [roomId], references: [id])
+  instructor  User?         @relation("SessionInstructor", fields: [instructorId], references: [id])
+  makeupOf    Session?      @relation("Makeup", fields: [makeupOfSessionId], references: [id])
+  makeups     Session[]     @relation("Makeup")
+  attendance  Attendance[]
+  bookings    RoomBooking[]
+  assignments Assignment[]
+
+  @@index([academyId, groupId, date])
+  @@index([academyId, instructorId, startAt])
+  @@index([academyId, roomId, startAt])
+}
+
+model RoomBooking {
+  academyId  String         @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id         String         @id @default(cuid())
+  roomId     String
+  startAt    DateTime
+  endAt      DateTime
+  purpose    BookingPurpose
+  title      String?
+  sessionId  String?
+  bookedById String
+  createdAt  DateTime       @default(now())
+
+  room    Room     @relation(fields: [roomId], references: [id])
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([academyId, roomId, startAt])
+}
+
+// ───────────────────────── 6. Attendance ─────────────────────────
+model Attendance {
+  academyId    String           @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  version      Int              @default(0)
+  id           String           @id @default(cuid())
+  sessionId    String
+  enrollmentId String
+  status       AttendanceStatus
+  mode         AttendanceMode   @default(IN_PERSON)
+  note         String?
+  excuseReason String?
+  recordedById String
+  recordedAt   DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  session    Session    @relation(fields: [sessionId], references: [id])
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+
+  @@unique([sessionId, enrollmentId])
+  @@index([academyId, enrollmentId])
+}
+
+// ───────────────────────── 7. Content ─────────────────────────
+model ContentItem {
+  academyId     String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String        @id @default(cuid())
+  groupId       String
+  levelId       String
+  sessionPlanId String?
+  type          ContentType
+  title         String
+  description   String?
+  fileKey       String?
+  url           String?
+  sizeBytes     Int?
+  mime          String?
+  status        ContentStatus @default(DRAFT)
+  releaseMode   ReleaseMode   @default(ON_APPROVAL)
+  releaseAt     DateTime?
+  uploadedById  String
+  reviewedById  String?
+  reviewedAt    DateTime?
+  reviewComment String?
+  submittedAt   DateTime?
+  rejectedOnce  Boolean       @default(false)
+  copiedFromId  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  group       Group         @relation(fields: [groupId], references: [id])
+  level       Level         @relation(fields: [levelId], references: [id])
+  sessionPlan SessionPlan?  @relation(fields: [sessionPlanId], references: [id])
+  views       ContentView[]
+
+  @@index([academyId, groupId, status])
+}
+
+model ContentView {
+  academyId     String         @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String         @id @default(cuid())
+  contentItemId String
+  studentId     String
+  firstViewedAt DateTime       @default(now())
+  completed     Boolean        @default(true)
+  content       ContentItem    @relation(fields: [contentItemId], references: [id], onDelete: Cascade)
+  student       StudentProfile @relation(fields: [studentId], references: [id])
+
+  @@unique([contentItemId, studentId])
+  @@index([academyId])
+}
+
+// ───────────────────────── 8. Assessment ─────────────────────────
+model Assignment {
+  academyId          String           @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                 String           @id @default(cuid())
+  groupId            String
+  sessionId          String?
+  title              String
+  instructions       String
+  attachments        Json             @default("[]")
+  dueAt              DateTime
+  maxScore           Int
+  allowLate          Boolean          @default(true)
+  latePenaltyPercent Int              @default(0)
+  status             AssessmentStatus @default(DRAFT)
+  gradeComponentKey  String           @default("assignments")
+  createdById        String
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  group       Group        @relation(fields: [groupId], references: [id])
+  session     Session?     @relation(fields: [sessionId], references: [id])
+  submissions Submission[]
+
+  @@index([academyId, groupId, status])
+}
+
+model Submission {
+  academyId    String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id           String    @id @default(cuid())
+  assignmentId String
+  studentId    String
+  text         String?
+  files        Json      @default("[]")
+  link         String?
+  submittedAt  DateTime  @default(now())
+  isLate       Boolean   @default(false)
+  score        Float?
+  feedback     String?
+  gradedById   String?
+  gradedAt     DateTime?
+
+  assignment Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    StudentProfile @relation(fields: [studentId], references: [id])
+
+  @@unique([assignmentId, studentId])
+  @@index([academyId])
+}
+
+model Exam {
+  academyId         String           @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                String           @id @default(cuid())
+  groupId           String
+  title             String
+  instructions      String?
+  opensAt           DateTime
+  closesAt          DateTime
+  durationMinutes   Int
+  attempts          Int              @default(1)
+  shuffle           Boolean          @default(true)
+  maxScore          Int
+  status            AssessmentStatus @default(DRAFT)
+  gradeComponentKey String           @default("exams")
+  createdById       String
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  group        Group         @relation(fields: [groupId], references: [id])
+  questions    Question[]
+  examAttempts ExamAttempt[]
+
+  @@index([academyId])
+}
+
+model Question {
+  academyId String       @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String       @id @default(cuid())
+  examId    String
+  type      QuestionType
+  text      String
+  options   Json         @default("[]")
+  correct   Json         @default("null")
+  points    Int
+  order     Int
+  exam      Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answers   Answer[]
+
+  @@index([academyId])
+}
+
+model ExamAttempt {
+  academyId     String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String        @id @default(cuid())
+  examId        String
+  studentId     String
+  startedAt     DateTime      @default(now())
+  expiresAt     DateTime
+  submittedAt   DateTime?
+  questionOrder Json          @default("[]")
+  autoScore     Float?
+  manualScore   Float?
+  totalScore    Float?
+  status        AttemptStatus @default(IN_PROGRESS)
+
+  exam    Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student StudentProfile @relation(fields: [studentId], references: [id])
+  answers Answer[]
+
+  @@index([academyId, examId, studentId])
+}
+
+model Answer {
+  academyId     String      @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String      @id @default(cuid())
+  attemptId     String
+  questionId    String
+  value         Json
+  awardedPoints Float?
+  feedback      String?
+  attempt       ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question      Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
+  @@index([academyId])
+}
+
+model FinalProjectSubmission {
+  academyId   String             @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String             @id @default(cuid())
+  groupId     String
+  briefId     String
+  studentId   String
+  files       Json               @default("[]")
+  link        String?
+  notes       String?
+  submittedAt DateTime?
+  version     Int                @default(0)
+  status      FinalProjectStatus @default(NOT_SUBMITTED)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  group       Group                    @relation(fields: [groupId], references: [id])
+  brief       FinalProjectBrief        @relation(fields: [briefId], references: [id])
+  student     StudentProfile           @relation(fields: [studentId], references: [id])
+  evaluations FinalProjectEvaluation[]
+
+  @@unique([groupId, studentId])
+  @@index([academyId])
+}
+
+model FinalProjectEvaluation {
+  academyId      String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id             String        @id @default(cuid())
+  submissionId   String
+  evaluatorId    String
+  scores         Json
+  totalPercent   Float
+  comments       String?
+  submittedAt    DateTime      @default(now())
+  headReviewerId String?
+  headDecision   HeadDecision?
+  headComment    String?
+  decidedAt      DateTime?
+  passed         Boolean       @default(false)
+
+  submission FinalProjectSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([academyId])
+}
+
+// ───────────────────────── 9. Grades ─────────────────────────
+model GradeBatch {
+  academyId     String          @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String          @id @default(cuid())
+  groupId       String
+  componentKey  String
+  sourceType    GradeSourceType
+  sourceId      String?
+  title         String
+  submittedById String
+  submittedAt   DateTime        @default(now())
+  status        GradeStatus     @default(SUBMITTED)
+  headComment   String?
+  decidedById   String?
+  decidedAt     DateTime?
+
+  group   Group        @relation(fields: [groupId], references: [id])
+  entries GradeEntry[]
+
+  @@index([academyId, groupId, status])
+}
+
+model GradeEntry {
+  academyId    String          @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  version      Int             @default(0)
+  id           String          @id @default(cuid())
+  groupId      String
+  studentId    String
+  componentKey String
+  sourceType   GradeSourceType
+  sourceId     String?
+  scorePercent Float
+  status       GradeStatus     @default(DRAFT)
+  batchId      String?
+  enteredById  String
+  approvedById String?
+  approvedAt   DateTime?
+  amended      Boolean         @default(false)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  group   Group          @relation(fields: [groupId], references: [id])
+  student StudentProfile @relation(fields: [studentId], references: [id])
+  batch   GradeBatch?    @relation(fields: [batchId], references: [id])
+
+  @@unique([groupId, studentId, sourceType, sourceId])
+  @@index([academyId, studentId, status])
+}
+
+// ───────────────────────── 10. Finance ─────────────────────────
+model FeePlan {
+  academyId            String         @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  version              Int            @default(0)
+  id                   String         @id @default(cuid())
+  enrollmentId         String         @unique
+  listPrice            Int
+  discountType         DiscountType   @default(NONE)
+  discountValue        Int            @default(0) // percent (0-100) or minor units
+  discountReason       String?
+  discountStatus       DiscountStatus @default(NONE)
+  discountApprovedById String?
+  netAmount            Int
+  planType             PlanType
+  installmentsCount    Int            @default(1)
+  currency             String         @default("EGP")
+  createdById          String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  enrollment   Enrollment    @relation(fields: [enrollmentId], references: [id])
+  installments Installment[]
+  payments     Payment[]
+
+  @@index([academyId])
+}
+
+model Installment {
+  academyId     String            @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String            @id @default(cuid())
+  feePlanId     String
+  number        Int
+  dueDate       DateTime
+  amount        Int
+  paidAmount    Int               @default(0)
+  status        InstallmentStatus @default(PENDING)
+  remindersSent Json              @default("[]")
+
+  feePlan     FeePlan             @relation(fields: [feePlanId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+  followUps   FollowUpNote[]
+
+  @@unique([feePlanId, number])
+  @@index([academyId, status, dueDate])
+}
+
+model Payment {
+  academyId     String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String        @id @default(cuid())
+  feePlanId     String
+  installmentId String?
+  amount        Int
+  method        PaymentMethod
+  reference     String?
+  paidAt        DateTime
+  recordedById  String
+  branchId      String
+  voidedAt      DateTime?
+  voidReason    String?
+  voidedById    String?
+  createdAt     DateTime      @default(now())
+
+  feePlan     FeePlan             @relation(fields: [feePlanId], references: [id])
+  branch      Branch              @relation(fields: [branchId], references: [id])
+  receipt     Receipt?
+  allocations PaymentAllocation[]
+
+  @@index([academyId, branchId, paidAt])
+  @@index([academyId, recordedById, paidAt])
+}
+
+model PaymentAllocation {
+  academyId     String      @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String      @id @default(cuid())
+  paymentId     String
+  installmentId String
+  amount        Int
+  payment       Payment     @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  installment   Installment @relation(fields: [installmentId], references: [id])
+
+  @@index([academyId])
+}
+
+model ReceiptSequence {
+  academyId String @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  branchId  String
+  year      Int
+  last      Int    @default(0)
+  branch    Branch @relation(fields: [branchId], references: [id])
+
+  @@id([academyId, branchId, year])
+}
+
+model Receipt {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String   @id @default(cuid())
+  number    String
+  paymentId String   @unique
+  issuedAt  DateTime @default(now())
+  pdfKey    String?
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+
+  @@unique([academyId, number])
+  @@index([academyId])
+}
+
+model FollowUpNote {
+  academyId     String         @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String         @id @default(cuid())
+  studentId     String
+  installmentId String?
+  note          String
+  createdById   String
+  createdAt     DateTime       @default(now())
+  student       StudentProfile @relation(fields: [studentId], references: [id])
+  installment   Installment?   @relation(fields: [installmentId], references: [id])
+
+  @@index([academyId])
+}
+
+// ───────────────────────── 11. Certificates ─────────────────────────
+model Certificate {
+  academyId         String            @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                String            @id @default(cuid())
+  enrollmentId      String            @unique
+  number            String?
+  verificationCode  String?           @unique
+  status            CertificateStatus @default(ELIGIBLE)
+  nominatedById     String?
+  nominatedAt       DateTime?
+  approvedById      String?
+  approvedAt        DateTime?
+  rejectReason      String?
+  issuedAt          DateTime?
+  handedOverAt      DateTime?
+  handedOverToName  String?
+  handedOverById    String?
+  revokedAt         DateTime?
+  revokeReason      String?
+  pdfKey            String?
+  finalGradePercent Float?
+  attendancePercent Float?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+
+  @@unique([academyId, number])
+  @@index([academyId])
+}
+
+model CertificateSequence {
+  academyId String @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  year      Int
+  last      Int    @default(0)
+
+  @@id([academyId, year])
+}
+
+model StudentCodeSequence {
+  academyId String @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  year      Int
+  last      Int    @default(0)
+
+  @@id([academyId, year])
+}
+
+// ───────────────────────── 12. Communication ─────────────────────────
+model Announcement {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String   @id @default(cuid())
+  authorId  String
+  title     String
+  body      String
+  audience  Json // {roles?, branchIds?, programIds?, groupIds?}
+  publishAt DateTime @default(now())
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([academyId])
+}
+
+model MessageThread {
+  academyId        String              @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id               String              @id @default(cuid())
+  type             ThreadType
+  groupId          String?
+  studentsCanReply Boolean             @default(true)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  group            Group?              @relation(fields: [groupId], references: [id])
+  participants     ThreadParticipant[]
+  messages         Message[]
+
+  @@index([academyId])
+}
+
+model ThreadParticipant {
+  academyId  String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  threadId   String
+  userId     String
+  lastReadAt DateTime?
+  thread     MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@id([threadId, userId])
+  @@index([academyId, userId])
+}
+
+model Message {
+  academyId   String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String        @id @default(cuid())
+  threadId    String
+  senderId    String
+  body        String
+  attachments Json          @default("[]")
+  sentAt      DateTime      @default(now())
+  thread      MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([academyId, threadId, sentAt])
+}
+
+model Notification {
+  academyId     String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id            String    @id @default(cuid())
+  userId        String
+  type          String
+  title         String
+  body          String?
+  link          String?
+  data          Json?
+  readAt        DateTime?
+  channelStatus Json      @default("{}")
+  createdAt     DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([academyId, userId, readAt])
+}
+
+// ───────────────────────── 13. KPIs & surveys ─────────────────────────
+model KpiDefinitionVersion {
+  academyId   String       @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String       @id @default(cuid())
+  version     Int
+  createdById String
+  cycleType   KpiCycleType
+  indicators  Json // [{key, weight, params}]
+  activeFrom  DateTime
+  createdAt   DateTime     @default(now())
+  cycles      KpiCycle[]
+
+  @@unique([academyId, version])
+  @@index([academyId])
+}
+
+model KpiCycle {
+  academyId           String               @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                  String               @id @default(cuid())
+  definitionVersionId String
+  name                String
+  startDate           DateTime
+  endDate             DateTime
+  status              KpiCycleStatus       @default(OPEN)
+  calculatedAt        DateTime?
+  publishedAt         DateTime?
+  definition          KpiDefinitionVersion @relation(fields: [definitionVersionId], references: [id])
+  results             KpiResult[]
+
+  @@index([academyId])
+}
+
+model KpiResult {
+  academyId         String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id                String    @id @default(cuid())
+  cycleId           String
+  instructorId      String
+  programId         String?
+  levelId           String?
+  indicatorScores   Json
+  manualReviewScore Float?
+  manualReviewNotes String?
+  totalScore        Float
+  rankInPeer        Int?
+  publishedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  cycle             KpiCycle  @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  instructor        User      @relation("KpiInstructor", fields: [instructorId], references: [id])
+
+  @@unique([cycleId, instructorId, levelId])
+  @@index([academyId])
+}
+
+model SurveyTemplate {
+  academyId String        @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id        String        @id @default(cuid())
+  title     String
+  questions Json
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  rounds    SurveyRound[]
+
+  @@index([academyId])
+}
+
+model SurveyRound {
+  academyId  String           @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id         String           @id @default(cuid())
+  templateId String
+  groupId    String
+  opensAt    DateTime
+  closesAt   DateTime
+  createdAt  DateTime         @default(now())
+  template   SurveyTemplate   @relation(fields: [templateId], references: [id])
+  group      Group            @relation(fields: [groupId], references: [id])
+  responses  SurveyResponse[]
+
+  @@index([academyId])
+}
+
+model SurveyResponse {
+  academyId   String         @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id          String         @id @default(cuid())
+  roundId     String
+  studentId   String
+  answers     Json
+  submittedAt DateTime       @default(now())
+  round       SurveyRound    @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  student     StudentProfile @relation(fields: [studentId], references: [id])
+
+  @@unique([roundId, studentId])
+  @@index([academyId])
+}
+
+// ───────────────────────── 14. Audit ─────────────────────────
+model AuditLog {
+  academyId      String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  id             String   @id @default(cuid())
+  actorId        String?
+  actorRole      Role?
+  action         String
+  module         String
+  entityType     String
+  entityId       String
+  before         Json?
+  after          Json?
+  reason         String?
+  ip             String?
+  userAgent      String?
+  requestId      String?
+  impersonatorId String?
+  createdAt      DateTime @default(now())
+  actor          User?    @relation(fields: [actorId], references: [id])
+
+  @@index([academyId, module, createdAt])
+  @@index([academyId, entityType, entityId])
+  @@index([academyId, actorId, createdAt])
+}
+
+// ───────────────────────── 0. Platform (no RLS) — docs/15 ─────────────────────────
+enum AcademyStatus {
+  ONBOARDING
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION
+  DELETED
+}
+
+model Academy {
+  id                  String        @id @default(cuid())
+  slug                String        @unique
+  nameAr              String
+  nameEn              String
+  customDomain        String?       @unique
+  status              AcademyStatus @default(ONBOARDING)
+  plan                String        @default("standard")
+  maxStudents         Int           @default(2000)
+  maxBranches         Int           @default(5)
+  storageQuotaMb      Int           @default(20480)
+  suspendedReason     String?
+  deletionScheduledAt DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model PlatformUser {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  passwordHash     String
+  nameAr           String
+  nameEn           String
+  isActive         Boolean           @default(true)
+  isDemo           Boolean           @default(false)
+  totpSecretEnc    String?
+  totpEnabledAt    DateTime?
+  totpLastStep     Int?
+  failedLoginCount Int               @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  sessions         PlatformSession[]
+}
+
+model PlatformSession {
+  id               String       @id
+  platformUserId   String
+  createdAt        DateTime     @default(now())
+  lastSeenAt       DateTime     @default(now())
+  expiresAt        DateTime
+  twoFactorPending Boolean      @default(true)
+  stepUpAt         DateTime?
+  ip               String?
+  userAgent        String?
+  user             PlatformUser @relation(fields: [platformUserId], references: [id], onDelete: Cascade)
+
+  @@index([platformUserId])
+}
+
+model PlatformAuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  academyId  String?
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  ip         String?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([academyId, createdAt])
+}
+
+model ImpersonationGrant {
+  id             String    @id @default(cuid())
+  platformUserId String
+  academyId      String
+  targetUserId   String
+  reason         String
+  startedAt      DateTime  @default(now())
+  expiresAt      DateTime
+  endedAt        DateTime?
+
+  @@index([academyId, startedAt])
+}
+
+model MaintenanceWindow {
+  id        String   @id @default(cuid())
+  academyId String? // null = platform-wide
+  startsAt  DateTime
+  endsAt    DateTime
+  messageAr String
+  messageEn String
+  readOnly  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────── 0.1 Tenant infrastructure ─────────────────────────
+model IdempotencyKey {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  key       String
+  scope     String
+  result    Json?
+  createdAt DateTime @default(now())
+
+  @@id([academyId, key])
+  @@index([academyId, createdAt])
+}
+
+enum OutboxStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model OutboxEvent {
+  id            String       @id @default(cuid())
+  academyId     String       @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  type          String
+  payload       Json
+  status        OutboxStatus @default(PENDING)
+  attempts      Int          @default(0)
+  lastError     String?
+  nextAttemptAt DateTime     @default(now())
+  createdAt     DateTime     @default(now())
+
+  @@index([academyId, status, nextAttemptAt])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  academyId String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([academyId, userId])
+}
+
+model OtpChallenge {
+  id        String    @id @default(cuid())
+  academyId String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  phone     String
+  purpose   String
+  codeHmac  String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([academyId, phone, createdAt])
+}
+
+model EmailVerification {
+  id        String    @id // sha256(token)
+  academyId String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  userId    String
+  email     String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([academyId, userId])
+}
+
+model FeatureFlag {
+  academyId String   @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  key       String
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  @@id([academyId, key])
+}
+
+enum JobStatus {
+  QUEUED
+  VALIDATED
+  RUNNING
+  DONE
+  FAILED
+  CANCELLED
+}
+
+/**
+ * Tracks user-visible background work (imports, exports, PDFs) — docs/13 §1. pg-boss holds the queue.
+ */
+model BackgroundJob {
+  id          String    @id @default(cuid())
+  academyId   String    @default(dbgenerated("current_setting('app.current_academy'::text, true)"))
+  type        String
+  status      JobStatus @default(QUEUED)
+  progress    Int       @default(0)
+  input       Json?
+  result      Json?
+  error       String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  @@index([academyId, createdById, createdAt])
+  @@index([academyId, type, status])
+}
