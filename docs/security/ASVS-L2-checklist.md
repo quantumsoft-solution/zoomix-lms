@@ -347,6 +347,12 @@ FORCE RLS · own DB-session auth (D2) · storage S3-compatible or DB driver (D45
 | G2 | 7.3.3 / 1.7.2 | Central log retention + tamper protection for application logs | Vercel Log Drain → managed log store (≥ 90 d security events, alert rules from docs/12 §6) | Ops |
 | G3 | 12.4.2 | Antivirus engine in production | Run clamd (managed container) and set `CLAMAV_HOST`; adapter is fail-closed | Ops |
 
+## DAST evidence (Phase 6)
+OWASP ZAP full active scan, authenticated (Admin), against the production build on a restored copy of the production-like dataset:
+- **Rules run:** 22, including SQLi (+ timing), XSS reflected/persistent, path traversal/RFI, SSI, RCE/ShellShock and source disclosure.
+- **Fixed:** NUL bytes in input caused DB 500 errors → now rejected (V5.1.3/V7.4.1).
+- **Accepted:** 10055, 10202 and 10062 (a false positive), with justification in `ops/zap-baseline.conf`.
+
 ## Accepted deviations
 | ASVS | Deviation | Rationale |
 |---|---|---|

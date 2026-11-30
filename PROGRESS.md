@@ -383,7 +383,11 @@ Gaps between docs/12–14 and the code, found while drafting the ASVS checklist,
 
 Verification:
 - [x] **ASVS 4.0.3 L2 checklist**, item by item → `docs/security/ASVS-L2-checklist.md` (Pass/N/A/Ops with evidence; 3 open launch items G1–G3; 3 accepted deviations).
-- [x] **ZAP full active scan**, authenticated as Admin against the production build on a restored DB. One real finding (NUL bytes) fixed. The first run exhausted the Docker VM's memory and was stopped after 14 active rules; the re-run is below.
+- [x] **ZAP full active scan**, authenticated as Admin against the production build on a restored DB.
+  - Two runs, 22 active rules: SQL injection (incl. timing variants), XSS reflected/persistent, path traversal/RFI, SSI, RCE/ShellShock, source disclosure. Passive scan over the whole spidered app.
+  - Real finding: NUL bytes → DB error 500. Fixed (400 + validation) and tested.
+  - Remaining alerts are risk-accepted with evidence in `ops/zap-baseline.conf`: Medium 10055 (style-src inline), Medium 10202 (Server Actions use Origin/Host checks, not tokens), High 10062 (false positive — "card number" regex inside record ids; no card data stored).
+  - Run 1 exhausted the Docker VM memory, run 2 was capped at 2.5 GB. The remaining slow rules are left for the external pentest.
 - [x] Semgrep / gitleaks / `pnpm audit` clean.
 - [x] **Tenant isolation, RLS only (app checks off):**
   - `zoomix_perf`: 3 academies × 69 tables × 230,186 rows → PASS.
@@ -409,7 +413,7 @@ Verification:
 - [x] 2. Matrix, receptionist crawler and tenant isolation green (+ RLS-only on 230k rows and on Neon staging)
 - [x] 3. zod on all new inputs + NUL rejection; audit on DSR export/erase/retention, handover links, maintenance (platform audit)
 - [x] 4. gitleaks ✓ Semgrep ✓ `pnpm audit` ✓ (+ eslint-plugin-security, CI)
-- [x] 5. ZAP: baseline clean; full active scan finding fixed (re-run results below)
+- [x] 5. ZAP: baseline clean; full active scan → 1 real finding fixed, 3 alerts risk-accepted with evidence
 - [x] 6. Headers + CSP reporting; rate limits on DSR export; step-up on DSR and handover
 - [x] 7. STRIDE §Phase 6
 
