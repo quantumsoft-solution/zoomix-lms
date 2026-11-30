@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { CountBadge } from '@/components/ui/chip';
 import { ICONS } from './icons';
 import { A } from '@/components/ui/a';
+import { BrandLogo } from '@/components/brand/logo';
 
 export interface SidebarProps {
   items: NavItem[];
@@ -47,8 +48,8 @@ function NavList({ items, badges, homeHref, homeKey, onNavigate }: Omit<SidebarP
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'relative flex items-center gap-3 h-10 px-3 rounded-[10px] font-medium text-nav transition-colors duration-150',
-                    'hover:bg-white/[.04] hover:text-white',
-                    active && 'bg-ink-800 text-white before:absolute before:-start-3.5 before:top-2 before:bottom-2 before:w-[3px] before:rounded-[3px] before:bg-accent-500',
+                    'hover:bg-white/10 hover:text-white',
+                    active && 'bg-brand-deep text-white before:absolute before:-start-3.5 before:top-2 before:bottom-2 before:w-[3px] before:rounded-[3px] before:bg-accent-500',
                   )}
                 >
                   <Icon className={cn('size-5 shrink-0', active && 'text-accent-500')} strokeWidth={1.75} />
@@ -68,12 +69,9 @@ function Brand() {
   const t = useTranslations('app');
   return (
     <div className="flex items-center gap-2.5 px-2.5 pt-1 pb-5">
-      <div className="size-[38px] rounded-[11px] grid place-items-center text-accent-500 font-bold text-xl bg-[linear-gradient(135deg,var(--primary-500),var(--primary-700))] shadow-[inset_0_0_0_1px_rgba(255,255,255,.12)]">
-        {'Z'}
-      </div>
-      <div>
-        <b className="block text-white text-base leading-5">{t('name')}</b>
-        <small className="text-caption text-nav-muted">{t('nameLatin')}</small>
+      <div className="min-w-0">
+        <BrandLogo height={36} priority className="-ms-1" />
+        <small className="block mt-1.5 text-caption text-nav-muted truncate">{t('name')}</small>
       </div>
     </div>
   );
@@ -81,7 +79,7 @@ function Brand() {
 
 function UserFoot({ user }: Pick<SidebarProps, 'user'>) {
   return (
-    <div className="mt-auto bg-ink-800 rounded-[14px] p-3.5 flex gap-2.5 items-center">
+    <div className="mt-auto bg-brand-dark rounded-[14px] p-3.5 flex gap-2.5 items-center">
       <Avatar name={user.name} className="!bg-accent-500 !text-ink-900" />
       <div className="min-w-0">
         <b className="block text-white text-small leading-[18px] truncate">{user.name}</b>
@@ -93,7 +91,7 @@ function UserFoot({ user }: Pick<SidebarProps, 'user'>) {
 
 export function Sidebar(props: SidebarProps) {
   return (
-    <aside className="hidden lg:flex flex-col gap-1 bg-ink-900 px-3.5 py-5 sticky top-0 h-dvh overflow-y-auto w-[264px] shrink-0 no-print">
+    <aside className="hidden lg:flex flex-col gap-1 bg-brand px-3.5 py-5 sticky top-0 h-dvh overflow-y-auto w-[264px] shrink-0 no-print">
       <Brand />
       <NavList {...props} />
       <div className="flex-1 min-h-6" />
@@ -114,10 +112,10 @@ export function MobileDrawer({ open, onClose, ...props }: SidebarProps & { open:
   return (
     <div className="lg:hidden fixed inset-0 z-50">
       <button aria-label={t('closeMenu')} className="absolute inset-0 bg-ink-950/50" onClick={onClose} />
-      <aside className="absolute inset-y-0 start-0 w-[280px] max-w-[85vw] bg-ink-900 px-3.5 py-5 flex flex-col gap-1 overflow-y-auto">
+      <aside className="absolute inset-y-0 start-0 w-[280px] max-w-[85vw] bg-brand px-3.5 py-5 flex flex-col gap-1 overflow-y-auto">
         <div className="flex items-start justify-between">
           <Brand />
-          <button aria-label={t('closeMenu')} onClick={onClose} className="size-9 grid place-items-center rounded-md text-nav hover:bg-white/5">
+          <button aria-label={t('closeMenu')} onClick={onClose} className="size-9 grid place-items-center rounded-md text-nav hover:bg-white/10">
             <X className="size-5" />
           </button>
         </div>

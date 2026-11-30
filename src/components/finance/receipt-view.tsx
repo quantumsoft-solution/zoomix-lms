@@ -2,6 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import { amountInArabicWords, formatDate, formatMoney } from '@/lib/format';
 import type { getReceipt } from '@/server/services/payments';
 import { PrintButton } from './print-button';
+import { BrandLogo } from '@/components/brand/logo';
 
 type R = Awaited<ReturnType<typeof getReceipt>>;
 
@@ -28,7 +29,7 @@ export async function ReceiptView({ data, locale, academyName, footer, tz }: { d
     <div className="receipt-sheet relative mx-auto bg-white text-[#14172B] border border-border rounded-lg p-6 w-full max-w-[148mm] min-h-[200mm] overflow-hidden print:border-0 print:rounded-none print:p-[10mm]">
       {p.voidedAt ? <div aria-hidden className="absolute inset-0 grid place-items-center pointer-events-none"><span className="text-[96px] font-bold text-danger/15 -rotate-30">{t('pay.voidedChip')}</span></div> : null}
       <header className="flex items-center gap-3 border-b-2 border-primary-700 pb-3 mb-4">
-        <div className="size-11 rounded-[11px] grid place-items-center text-accent-500 font-bold text-xl bg-[linear-gradient(135deg,var(--primary-500),var(--primary-700))]">{'Z'}</div>
+        <BrandLogo height={40} />
         <div className="flex-1">
           <b className="block text-h3">{academyName}</b>
           <span className="text-caption text-muted">{ar ? p.branch.nameAr : p.branch.nameEn}{p.branch.phone ? <> · <bdi dir="ltr">{p.branch.phone}</bdi></> : null}</span>

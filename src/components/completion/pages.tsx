@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
+import { BrandLogo } from '@/components/brand/logo';
 import QRCode from 'qrcode';
 import { Award, Pin } from 'lucide-react';
 import type { UserCtx } from '@/server/ctx';
@@ -118,8 +119,8 @@ export async function CertificatePrintPage({ ctx, locale, id }: { ctx: UserCtx; 
       <div className="no-print"><PrintButton label={t('print')} /></div>
       <div className="certificate-sheet bg-white text-ink-900 w-full max-w-[1000px] aspect-[297/210] rounded-lg shadow-lg border-[10px] border-double border-primary-600 p-[5%] flex flex-col items-center justify-between text-center">
         <div className="flex flex-col items-center gap-1">
-          <Award className="size-12 text-accent-600" />
-          <span className="font-bold text-lg">{ar ? s['academy.nameAr'] : s['academy.nameEn']}</span>
+          <BrandLogo height={48} />
+          <span className="font-bold text-lg mt-1">{ar ? s['academy.nameAr'] : s['academy.nameEn']}</span>
         </div>
         <div className="flex flex-col items-center gap-2">
           <h1 className="text-[34px] font-bold text-primary-600 leading-tight">{t('doc.title')}</h1>

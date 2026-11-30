@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/card';
 import { requireTenant } from '@/server/tenancy/context';
 import { tenantDb } from '@/server/db/prisma';
 import { A } from '@/components/ui/a';
+import { BrandLogo } from '@/components/brand/logo';
 
 /** Public landing (full version in Phase 2: programs/[slug], register, verify). */
 export default async function Landing({ params }: { params: Promise<{ locale: string }> }) {
@@ -20,10 +21,10 @@ export default async function Landing({ params }: { params: Promise<{ locale: st
   const ar = locale === 'ar';
   return (
     <div className="min-h-dvh">
-      <header className="bg-ink-900 text-white">
+      <header className="bg-brand text-white">
         <div className="max-w-[1200px] mx-auto px-4 md:px-8 h-16 flex items-center gap-3">
-          <div className="size-9 rounded-[10px] grid place-items-center text-accent-500 font-bold bg-[linear-gradient(135deg,var(--primary-500),var(--primary-700))]">{'Z'}</div>
-          <b className="flex-1">{ar ? tenant.nameAr : tenant.nameEn}</b>
+          <BrandLogo height={36} priority className="-ms-2" />
+          <b className="flex-1 truncate">{ar ? tenant.nameAr : tenant.nameEn}</b>
           <A href={`/${ar ? 'en' : 'ar'}`} className="text-nav text-small font-bold me-2">{t('shell.languageShort')}</A>
           <Button asChild variant="accent" size="sm"><A href={`/${locale}/login`}>{t('landing.signIn')}</A></Button>
         </div>

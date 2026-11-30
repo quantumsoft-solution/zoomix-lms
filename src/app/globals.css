@@ -44,9 +44,13 @@
   --color-mode-inperson: var(--mode-inperson);
   --color-mode-online: var(--mode-online);
   --color-mode-hybrid: var(--mode-hybrid);
-  --color-nav: #c9cde3;
-  --color-nav-muted: #8a90b2;
-  --color-nav-label: #6e7499;
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-deep: var(--brand-deep);
+  /* nav text on --brand / --brand-dark (AA, D66) */
+  --color-nav: #f3f6fe;
+  --color-nav-muted: #e3ebfb;
+  --color-nav-label: #dce6fa;
 
   --radius-sm: var(--radius-sm);
   --radius-md: 10px;

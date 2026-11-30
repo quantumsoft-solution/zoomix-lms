@@ -4,6 +4,7 @@ import { tenantDb } from '@/server/db/prisma';
 import { Card } from '@/components/ui/card';
 import { A } from '@/components/ui/a';
 import { PublicRegisterForm } from './form';
+import { BrandLogo } from '@/components/brand/logo';
 
 export default async function RegisterInterest({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -18,9 +19,9 @@ export default async function RegisterInterest({ params }: { params: Promise<{ l
   ]);
   return (
     <div className="min-h-dvh bg-bg">
-      <header className="bg-ink-900 text-white">
+      <header className="bg-brand text-white">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center gap-3">
-          <A href={`/${locale}`} className="font-bold flex-1">{ar ? tenant.nameAr : tenant.nameEn}</A>
+          <A href={`/${locale}`} className="font-bold flex-1 flex items-center gap-3 min-w-0"><BrandLogo height={32} className="-ms-2" /><span className="truncate">{ar ? tenant.nameAr : tenant.nameEn}</span></A>
           <A href={`/${locale}/login`} className="text-nav text-small">{t('landing.signIn')}</A>
         </div>
       </header>

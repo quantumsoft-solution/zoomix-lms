@@ -6,6 +6,7 @@ import { limit } from '@/server/security/rate-limit';
 import { Card } from '@/components/ui/card';
 import { A } from '@/components/ui/a';
 import { VerifyResult } from '@/components/completion/verify-result';
+import { BrandLogo } from '@/components/brand/logo';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,7 @@ export default async function VerifyCode({ params }: { params: Promise<{ locale:
   const limited = (await limit(tenant.id, 'verifyPage', meta.ip ?? 'ip')).limited;
   return (
     <div className="min-h-dvh bg-bg">
-      <header className="bg-ink-900 text-white"><div className="max-w-xl mx-auto px-4 h-16 flex items-center"><A href={`/${locale}`} className="font-bold">{locale === 'ar' ? tenant.nameAr : tenant.nameEn}</A></div></header>
+      <header className="bg-brand text-white"><div className="max-w-xl mx-auto px-4 h-16 flex items-center"><A href={`/${locale}`} className="font-bold flex items-center gap-3 min-w-0"><BrandLogo height={32} className="-ms-2" /><span className="truncate">{locale === 'ar' ? tenant.nameAr : tenant.nameEn}</span></A></div></header>
       <main className="max-w-xl mx-auto px-4 py-10 flex flex-col gap-4">
         <h1 className="text-h1 font-bold">{t('comp.verify.title')}</h1>
         {limited ? <Card className="text-danger font-medium">{t('errors.rateLimited')}</Card> : <VerifyResult db={tenantDb(tenant.id)} code={decodeURIComponent(code).slice(0, 32)} locale={locale} />}

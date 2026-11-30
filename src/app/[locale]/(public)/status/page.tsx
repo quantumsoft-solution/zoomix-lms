@@ -6,6 +6,7 @@ import { upcomingWindows } from '@/server/platform/maintenance';
 import { Card, CardHeader } from '@/components/ui/card';
 import { A } from '@/components/ui/a';
 import { formatDate } from '@/lib/format';
+import { BrandLogo } from '@/components/brand/logo';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +22,7 @@ export default async function StatusPage({ params }: { params: Promise<{ locale:
   const when = (d: Date) => formatDate(d, locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <div className="min-h-dvh bg-bg">
-      <header className="bg-ink-900 text-white"><div className="max-w-2xl mx-auto px-4 h-16 flex items-center"><A href={`/${locale}`} className="font-bold">{ar ? tenant.nameAr : tenant.nameEn}</A></div></header>
+      <header className="bg-brand text-white"><div className="max-w-2xl mx-auto px-4 h-16 flex items-center"><A href={`/${locale}`} className="font-bold flex items-center gap-3 min-w-0"><BrandLogo height={32} className="-ms-2" /><span className="truncate">{ar ? tenant.nameAr : tenant.nameEn}</span></A></div></header>
       <main className="max-w-2xl mx-auto px-4 py-10 flex flex-col gap-4">
         <h1 className="text-h1 font-bold">{t('title')}</h1>
         <Card className={`flex items-center gap-3 ${ok ? 'border-success/40' : 'border-warning/40'}`} data-testid="status-overall">
