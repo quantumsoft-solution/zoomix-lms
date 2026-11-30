@@ -16,6 +16,7 @@ const totp: Record<string, string> = JSON.parse(fs.readFileSync(path.join(SECRET
 const SITE = 'https://quantumsoft.solutions/zoomix-lms';
 const CONSOLE = 'https://zoomix-lms-console.vercel.app/zoomix-lms/ar/platform';
 const img = (n: string) => `data:image/png;base64,${fs.readFileSync(path.join(screens, `${n}.png`)).toString('base64')}`;
+const LOGO = `data:image/png;base64,${fs.readFileSync(path.join(process.cwd(), 'src/assets/zoomix-logo.png')).toString('base64')}`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 async function qr(label: string, account: string, key: string) {
@@ -64,17 +65,18 @@ async function main() {
 @page { size: A4; margin: 14mm 13mm; }
 * { box-sizing: border-box; }
 body { font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif; color: #14172B; font-size: 11.5pt; line-height: 1.75; margin: 0; }
-h1 { font-size: 26pt; margin: 0 0 6px; color: #24176F; } h2 { font-size: 16pt; color: #3B22C2; margin: 22px 0 8px; border-bottom: 2px solid #E3DDFF; padding-bottom: 4px; }
+h1 { font-size: 26pt; margin: 0 0 6px; color: #1A3471; } h2 { font-size: 16pt; color: #255FD3; margin: 22px 0 8px; border-bottom: 2px solid #EDC042; padding-bottom: 4px; }
 h3 { font-size: 12.5pt; margin: 14px 0 4px; } p { margin: 4px 0; }
 .cover { height: 260mm; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
-.brand { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: #255FD3; color: #EDC042; font-weight: 800; font-size: 28pt; }
+.brand { display: block; width: 300px; height: auto; border-radius: 14px; }
+.cover-band { background: #255FD3; color: #fff; border-radius: 18px; padding: 26px 28px; display: flex; flex-direction: column; gap: 10px; border-bottom: 6px solid #EDC042; } .cover-band h1 { color: #fff; }
 .lead { font-size: 13pt; color: #5E6278; }
 .box { border: 1px solid #E7E8F0; border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: #FAFAFD; }
 .warn { border-color: #F5C2C3; background: #FDECEC; color: #8a1f24; }
 .ok { border-color: #bfe6cf; background: #E7F7EE; }
-table { width: 100%; border-collapse: collapse; font-size: 10pt; margin: 6px 0; } th, td { border: 1px solid #E7E8F0; padding: 6px 7px; text-align: start; vertical-align: top; } th { background: #F1EEFF; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; margin: 6px 0; } th, td { border: 1px solid #E7E8F0; padding: 6px 7px; text-align: start; vertical-align: top; } th { background: #EEF3FD; }
 code, .ltr { direction: ltr; unicode-bidi: embed; font-family: Menlo, Consolas, monospace; font-size: 9.5pt; }
-.pw { font-size: 15pt; font-weight: 800; letter-spacing: 1px; color: #24176F; }
+.pw { font-size: 15pt; font-weight: 800; letter-spacing: 1px; color: #1A3471; }
 .qrs { display: flex; gap: 12px; flex-wrap: wrap; } .qr { flex: 1; min-width: 160px; border: 1px solid #E7E8F0; border-radius: 12px; padding: 10px; text-align: center; display: flex; flex-direction: column; gap: 4px; align-items: center; } .qr svg { width: 140px; height: 140px; } .qr small { font-size: 8pt; color: #5E6278; }
 .shot { page-break-inside: avoid; margin: 14px 0 18px; } .shot img { width: 100%; border: 1px solid #E7E8F0; border-radius: 10px; } .shot.mobile img { width: 38%; display: block; margin: 0 auto; }
 ol, ul { margin: 4px 0; padding-inline-start: 22px; } li { margin: 2px 0; }
@@ -84,8 +86,10 @@ ol, ul { margin: 4px 0; padding-inline-start: 22px; } li { margin: 2px 0; }
 </style></head><body>
 
 <section class="cover">
-  <div class="brand">Z</div>
-  <h1>ZOOMIX Academy LMS<br>دليل الديمو والاستخدام</h1>
+  <div class="cover-band">
+    <img class="brand" src="${LOGO}" alt="ZOOMIX">
+    <h1>ZOOMIX Academy LMS<br>دليل الديمو والاستخدام</h1>
+  </div>
   <p class="lead">كل اللي محتاجه عشان تجرّب النظام: الروابط، حسابات كل دور، إزاي تدخل، إزاي تضيف ناسك، وإيه المطلوب منك بالظبط.</p>
   <div class="box"><b>رابط النظام:</b> <span class="ltr">${SITE}</span></div>
   <div class="box warn"><b>سرّي:</b> الملف ده فيه كلمات مرور ومفاتيح تحقق لحسابات الديمو. ما تبعتوش لحد ولا ترفعه على أي مكان عام.</div>
