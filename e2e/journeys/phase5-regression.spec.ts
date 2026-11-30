@@ -138,3 +138,9 @@ test('status page reports component health without internals', async ({ page }) 
   const html = await page.content();
   expect(html).not.toMatch(/postgres|SELECT|stack|Error:/i);
 });
+
+test('NUL bytes in the URL are rejected with 400 (ZAP Phase 6 finding)', async ({ request }) => {
+  const port = process.env.E2E_PORT ?? 3100;
+  const r = await request.get(`http://localhost:${port}/ar/app/admin/groups?q=a%00b`, { maxRedirects: 0, headers: { host: `zoomix.localhost:${port}` } });
+  expect(r.status()).toBe(400);
+});

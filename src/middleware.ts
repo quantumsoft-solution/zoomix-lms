@@ -46,6 +46,8 @@ function withSecurity(res: NextResponse, nonce: string, requestId: string) {
 }
 
 export default function middleware(req: NextRequest) {
+  // NUL bytes are never valid input (PostgreSQL rejects them in text → 500). Found by the Phase 6 ZAP active scan.
+  if (/%00/.test(req.nextUrl.pathname + req.nextUrl.search)) return new NextResponse('Bad Request', { status: 400 });
   const nonce = btoa(crypto.randomUUID());
   const requestId = crypto.randomUUID();
   // Never trust client-supplied values for these headers: overwrite them.

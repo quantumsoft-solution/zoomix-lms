@@ -9,6 +9,7 @@ import { makeCtx, type UserCtx } from '../ctx';
 import { ConflictError, DomainError, StepUpRequiredError } from './errors';
 import { log } from '../observability/logger';
 import { afterActionDrain } from '../jobs/drain';
+import { hasNul } from './input';
 import { securitySignal } from '../security/alerts';
 import { reportError, scrubText } from '../observability/errors';
 import { assertWritable } from '../platform/maintenance';
@@ -46,6 +47,7 @@ export function defineAction<S extends z.ZodTypeAny, R>(
       who = { academyId: tenant.id, userId: s.user.id };
       await assertWritable(tenant.id); // read-only maintenance window (docs/14 §8)
       assertCan(s.user, opts.module, opts.action);
+      if (hasNul(raw)) return { ok: false, error: 'validation' }; // NUL bytes never reach the DB (ZAP Phase 6)
       const parsed = opts.input.safeParse(raw);
       if (!parsed.success) {
         const fieldErrors: Record<string, string[]> = {};

@@ -34,6 +34,7 @@ const HOST = __ENV.HOST; // when BASE is an IP (Docker → host), send the tenan
 function get(path, cookie) {
   const headers = { Cookie: `${COOKIE}=${cookie}` };
   if (HOST) headers.Host = HOST;
+  if (__ENV.BYPASS) headers['x-vercel-protection-bypass'] = __ENV.BYPASS; // protected staging previews
   const r = http.get(`${BASE}${path}`, { headers, tags: { kind: 'page' }, redirects: 0 });
   check(r, { 'status 200': (x) => x.status === 200 });
 }

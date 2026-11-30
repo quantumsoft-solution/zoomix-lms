@@ -142,3 +142,11 @@ describe('Phase 6 ASVS fixes', () => {
     expect(scrubText('dup user a.b@x.com 01012345678 nid 29001011234567')).toBe('dup user [email] [phone] nid [nid]');
   });
 });
+
+describe('NUL-byte input (ZAP Phase 6 finding)', () => {
+  it('hasNul finds NUL in nested strings; files and plain values pass', async () => {
+    const { hasNul } = await import('@/server/core/input');
+    expect(hasNul({ a: 'ok', b: ['x', { c: 'bad\u0000' }] })).toBe(true);
+    expect(hasNul({ a: 'ok', n: 1, d: new Date(), f: new Blob(['\u0000']) })).toBe(false);
+  });
+});
