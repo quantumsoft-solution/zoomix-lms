@@ -127,6 +127,7 @@ test('PDPL: admin sees data-subject requests on a student file; receptionist doe
   await expect(page.getByText('موافقة الخصوصية')).toBeVisible();
   await expect(page.getByTestId('privacy-panel')).toHaveCount(0);
   const id = sHref.split('/students/')[1].split(/[?#]/)[0];
+  await page.context().clearCookies(); // switch user
   await loginAs(page, 'admin@zoomix.academy');
   expect((await page.goto(`${BASE()}/ar/app/admin/students/${id}`))?.status()).toBe(200);
   await expect(page.getByTestId('privacy-panel')).toBeVisible();
