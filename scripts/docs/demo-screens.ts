@@ -71,6 +71,10 @@ async function main() {
     await shot(p, '03-admin-users', `${BASE}/ar/app/admin/users`);
     await shot(p, '04-admin-migration', `${BASE}/ar/app/admin/migration`);
     await shot(p, '05-admin-settings', `${BASE}/ar/app/admin/settings`);
+    // a demo student that never signed in → the "activation link" card (screenshot only, nothing is generated)
+    await p.goto(`${BASE}/ar/app/admin/users?role=STUDENT&q=student7`);
+    const href = await p.locator('main a[href*="/admin/users/c"]').first().getAttribute('href');
+    if (href) await shot(p, '18-handover', href.startsWith('http') ? href : `https://quantumsoft.solutions${href}`);
   });
   await run(async (p) => {
     await login(p, 'manager@zoomix.academy');
