@@ -30,6 +30,7 @@ function csp(nonce: string) {
     `base-uri 'self'`,
     `form-action 'self'`,
     `object-src 'none'`,
+    `report-uri ${(process.env.NEXT_PUBLIC_BASE_PATH ?? '').replace(/\/$/, '')}/api/csp-report`,
   ].join('; ');
 }
 

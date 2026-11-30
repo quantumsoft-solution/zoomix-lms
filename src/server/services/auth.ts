@@ -2,6 +2,9 @@
  * Authentication service (docs/12 §2). Tenant-aware: every function runs inside one academy's RLS context,
  * so a session token minted on academy A cannot be resolved on academy B (docs/15 §3).
  */
+import type { Tx } from '../db/prisma';
+import { notify } from './notifications';
+import { securitySignal } from '../security/alerts';
 import type { Role as DbRole } from '@prisma/client';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { tenantDb, tenantTx, type Db } from '../db/prisma';
@@ -85,6 +88,7 @@ export async function login(
       if (lock) await audit(tx, { actor: null, module: 'auth', action: 'lockout', entityType: 'User', entityId: user.id, meta });
     });
     log.security(lock ? 'auth.lockout' : 'auth.failed_login', { academyId, userId: user.id, requestId: meta.requestId });
+    await securitySignal('failedLogins', academyId, 'tenant');
     return { ok: false, error: 'invalid' };
   }
   if (!user.isActive) return { ok: false, error: 'invalid' }; // generic (docs/12 §2.1)
@@ -264,6 +268,7 @@ export async function confirmTotpEnrollment(academyId: string, sessionId: string
     for (const c of codes) await tx.recoveryCode.create({ data: { userId, codeHash: await argonHash(c) } });
     await tx.user.update({ where: { id: userId }, data: { totpEnabledAt: new Date(), totpLastStep: step } });
     await audit(tx, { actor: { id: u.id, role: u.role }, module: 'users', action: '2fa.enabled', entityType: 'User', entityId: u.id, meta });
+    await notifyCredentialChange(tx, u.id, '2fa');
     const token = await rotate(tx, sessionId, { twoFactorPending: false });
     return { ok: true as const, token, recoveryCodes: codes };
   });
@@ -333,6 +338,7 @@ export async function changePassword(
     await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: false, passwordChangedAt: new Date() } });
     await revokeUserSessions(tx, userId, sessionId);
     await audit(tx, { actor: { id: user.id, role: user.role }, module: 'users', action: 'password.change', entityType: 'User', entityId: user.id, meta });
+    await notifyCredentialChange(tx, user.id, 'password');
   });
   return { ok: true };
 }
@@ -361,6 +367,12 @@ export async function resetPassword(academyId: string, token: string, next: stri
     await tx.user.update({ where: { id: row.userId }, data: { passwordHash, mustChangePassword: false, failedLoginCount: 0, lockedUntil: null, passwordChangedAt: new Date() } });
     await revokeUserSessions(tx, row.userId);
     await audit(tx, { actor: { id: row.user.id, role: row.user.role }, module: 'users', action: 'password.reset', entityType: 'User', entityId: row.userId, meta });
+    await notifyCredentialChange(tx, row.userId, 'password');
   });
   return { ok: true };
+}
+
+/** ASVS V2.2.3 / V2.5.x: tell the account owner (email + in-app) whenever a credential changes. No secrets in the message. */
+export async function notifyCredentialChange(tx: Tx, userId: string, what: 'password' | '2fa' | '2faReset') {
+  await notify(tx, { userId, type: `security.${what}Changed`, title: `security.${what}Changed`, channels: ['inApp', 'email'] });
 }

@@ -13,6 +13,8 @@ import { getSettings } from '../settings';
 import { attendanceRateFromCounts } from './attendance';
 import { refreshEligibilityTx } from './certificates';
 import { autoRoundsTx } from './surveys';
+import { retentionSweepTx } from './privacy';
+import { deleteTenantObject } from '../storage/storage';
 
 export const OWNS = ['dailyStat'] as const;
 const STALE_MS = 6 * 3600_000;
@@ -110,11 +112,13 @@ export async function dashboardStats(ctx: UserCtx, branchKey = 'ALL') {
   return row ? { metrics: row.metrics as unknown as Metrics, computedAt: row.computedAt, day: row.day } : null;
 }
 
-/** Daily academy job: stats + certificate eligibility + automatic survey rounds. Idempotent. */
+/** Daily academy job: stats + certificate eligibility + automatic survey rounds + retention. Idempotent. */
 handlers['academy.daily'] = async ({ academyId }) => {
-  await tenantTx(academyId, async (tx) => {
+  const keys = await tenantTx(academyId, async (tx) => {
     await refreshEligibilityTx(tx, academyId);
     await autoRoundsTx(tx);
     await computeDailyStatsTx(tx, academyId);
+    return (await retentionSweepTx(tx)).keys; // PDPL retention (docs/12 §4.5)
   }, { timeout: 280_000 });
+  for (const k of keys) await deleteTenantObject(academyId, k).catch(() => 0);
 };

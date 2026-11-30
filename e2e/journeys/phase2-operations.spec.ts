@@ -27,6 +27,7 @@ test('J-R1: walk-in registration with installments, discount and first payment i
   await page.locator('#r-ar').fill('ليلى سمير');
   await page.locator('#r-en').fill('Laila Samir');
   await page.locator('#r-phone').fill(`10${stamp}`);
+  await page.getByTestId('reg-consent').locator('input').check(); // PDPL consent (Phase 6)
   await page.getByRole('button', { name: 'التالي' }).click();
   await page.locator('#r-prog').selectOption({ label: 'GD · التصميم الجرافيكي' });
   await page.locator('#r-level').selectOption({ index: 0 });
@@ -90,6 +91,7 @@ test('J-S11 → J-R2: public request lands in the branch inbox', async ({ page }
   await page.locator('#name').fill(name);
   await page.locator('#phone').fill('1012345670');
   await page.locator('#preferredBranchId').selectOption({ label: 'مدينة نصر' });
+  await page.locator('input[name=consent]').check(); // PDPL consent (Phase 6)
   await page.getByRole('button', { name: 'إرسال الطلب' }).click();
   await expect(page.getByText('تم استلام طلبك')).toBeVisible();
   await loginAs(page, 'reception.nc@zoomix.academy');

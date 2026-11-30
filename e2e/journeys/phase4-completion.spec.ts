@@ -34,6 +34,7 @@ test('Journey A: registration → learning → grades → certificate issued, ha
   await page.locator('#r-ar').fill(nameAr);
   await page.locator('#r-en').fill(`Salma Test ${stamp}`);
   await page.locator('#r-phone').fill(`11${stamp}0`);
+  await page.getByTestId('reg-consent').locator('input').check(); // PDPL consent (Phase 6)
   await page.getByRole('button', { name: 'التالي' }).click();
   await page.locator('#r-prog').selectOption({ label: 'GD · التصميم الجرافيكي' });
   await page.locator('#r-level').selectOption({ index: 0 });

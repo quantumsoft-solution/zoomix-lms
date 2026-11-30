@@ -4,7 +4,7 @@
  */
 const REDACT = /(password|passwordhash|token|secret|otp|code|cookie|authorization|nationalid|session)/i;
 
-function scrub(v: unknown, depth = 0): unknown {
+export function scrub(v: unknown, depth = 0): unknown {
   if (depth > 4 || v == null) return v;
   if (Array.isArray(v)) return v.map((x) => scrub(x, depth + 1));
   if (typeof v === 'object') {

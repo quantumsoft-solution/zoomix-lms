@@ -11,6 +11,7 @@ import { audit } from '../audit/audit';
 import { notify } from '../services/notifications';
 import { verifyPlatformTotp } from './auth';
 import { limit } from '../security/rate-limit';
+import { securityAlert } from '../security/alerts';
 import type { PlatformActor } from './academies';
 
 const HANDOFF_MS = 2 * 60_000;
@@ -42,6 +43,7 @@ export async function startImpersonation(actor: PlatformActor, input: { academyI
   const grant = await rootPrisma.impersonationGrant.create({ data: { platformUserId: actor.id, academyId: input.academyId, targetUserId: target.id, reason: input.reason.trim(), expiresAt: new Date(Date.now() + minutes * 60_000), handoffHash: sha256(code) } });
   await rootPrisma.platformAuditLog.create({ data: { actorId: actor.id, action: 'support.start', academyId: input.academyId, entityType: 'ImpersonationGrant', entityId: grant.id, after: { targetUserId: target.id, minutes } as never, reason: input.reason, ip: meta.ip ?? null, requestId: meta.requestId ?? null } });
   await notifyAdmins(input.academyId, 'support.started', `${minutes}`);
+  await securityAlert('impersonation', null, { academyId: input.academyId, platformUserId: actor.id, minutes });
   return { grantId: grant.id, code, expiresAt: grant.expiresAt, slug: academy.slug };
 }
 

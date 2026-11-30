@@ -3,6 +3,7 @@
  * Every read is scoped (scopeWhere 'users' → 'user'); every privilege change is audited, step-up protected
  * (at the action layer) and revokes the target's sessions (docs/12 AC-6).
  */
+import { CONSENT_VERSION } from '@/lib/privacy';
 import type { Prisma, Role } from '@prisma/client';
 import type { UserCtx } from '../ctx';
 import type { Tx } from '../db/prisma';
@@ -176,6 +177,7 @@ export async function createUser(ctx: UserCtx, input: CreateUserInput, opts: { a
             guardianName: input.guardianName,
             guardianPhone: input.guardianPhone,
             source: input.source,
+            ...(input.consentBy ? { consentAt: new Date(), consentBy: input.consentBy, consentVersion: CONSENT_VERSION } : {}),
           },
         });
       } else if (input.role === 'INSTRUCTOR') {
@@ -305,5 +307,41 @@ export async function adminReset2fa(ctx: UserCtx, id: string, reason: string) {
     await tx.recoveryCode.deleteMany({ where: { userId: id } });
     await revokeUserSessions(tx, id);
     await audit(tx, { actor: ctx.user, module: 'users', action: 'user.reset_2fa', entityType: 'User', entityId: id, reason, meta: ctx.meta });
+    await notify(tx, { userId: id, type: 'security.2faResetChanged', title: 'security.2faResetChanged', channels: ['inApp', 'email'] });
+  });
+}
+
+/** PDPL erasure / retention (docs/12 §4.5): strip identifiers from the student's account + profile. Records that
+ * must be kept (enrollments, payments, receipts, grades, certificates) stay linked to the anonymized profile. */
+export async function anonymizeStudentTx(tx: Tx, studentProfileId: string, reason: 'request' | 'retention') {
+  const sp = await tx.studentProfile.findFirst({ where: { id: studentProfileId } });
+  if (!sp || sp.anonymizedAt) return null;
+  const label = reason === 'retention' ? 'Retention' : 'Erased';
+  await tx.studentProfile.update({
+    where: { id: sp.id },
+    data: { nameAr: 'طالب محذوف', nameEn: `${label} student`, birthDate: null, gender: null, nationalIdEnc: null, nationalIdHash: null, guardianName: null, guardianPhone: null, notes: null, photoUrl: null, source: null, anonymizedAt: new Date() },
+  });
+  await tx.user.update({ where: { id: sp.userId }, data: { email: null, phone: null, isActive: false, deletedAt: new Date(), passwordHash: 'x', totpSecretEnc: null, totpEnabledAt: null, emailVerifiedAt: null, phoneVerifiedAt: null } });
+  return { userId: sp.userId };
+}
+
+/**
+ * Activation-link handover (D64): staff who may create the account get a fresh single-use set-password link to
+ * hand over in person / WhatsApp — needed when email/SMS delivery isn't configured. Only for accounts that have
+ * never signed in; older unused links are invalidated; step-up at the action layer; audited (the link itself is
+ * never stored or logged — only its hash, like every reset token).
+ */
+export async function issueHandoverLink(ctx: UserCtx, userId: string, opts: { appUrl: string; locale: string }) {
+  assertCan(ctx.user, 'users', 'create');
+  if (ctx.user.impersonatorId) throw new ForbiddenError();
+  return ctx.tx(async (tx) => {
+    const u = await tx.user.findFirst({ where: { AND: [scopeWhere(ctx.user, 'users', 'user'), { id: userId, deletedAt: null, isActive: true }] } });
+    if (!u) throw new NotFoundError();
+    if (u.lastLoginAt) throw new DomainError('alreadyActivated', {}, 409);
+    if (ctx.user.role !== 'ADMIN' && u.role !== 'STUDENT') throw new ForbiddenError(); // reception: students only
+    await tx.passwordResetToken.deleteMany({ where: { userId: u.id, usedAt: null } });
+    const token = await issueInvite(tx, u.id);
+    await audit(tx, { actor: ctx.user, module: 'users', action: 'user.handover_link', entityType: 'User', entityId: u.id, meta: ctx.meta });
+    return { link: `${opts.appUrl}/${opts.locale}/reset-password?token=${token}`, hours: INVITE_HOURS };
   });
 }

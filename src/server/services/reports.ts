@@ -17,6 +17,7 @@ import { makeKey, putTenantObject } from '../storage/storage';
 import { getSettings } from '../settings';
 import { log } from '../observability/logger';
 import { limit } from '../security/rate-limit';
+import { LARGE_EXPORT_ROWS, securityAlert } from '../security/alerts';
 import { DomainError } from '../core/errors';
 import { attendanceRate, attendanceRateFromCounts } from './attendance';
 import { weightedTotal, type SchemeComponent } from './grades';
@@ -314,6 +315,7 @@ export async function runReportExport(academyId: string, jobId: string) {
     ]);
     const key = makeKey(academyId, 'exports', 'xlsx');
     await putTenantObject(academyId, key, buf, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    if (res.rows.length > LARGE_EXPORT_ROWS) await securityAlert('largeExport', academyId, { userId: actor.id, kind: `report:${input.key}`, rows: res.rows.length });
     return { key, filename: `${input.key}-${new Date().toISOString().slice(0, 10)}.xlsx`, rows: res.rows.length };
   });
 }

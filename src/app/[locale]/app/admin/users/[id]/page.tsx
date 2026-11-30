@@ -8,6 +8,7 @@ import { getUser } from '@/server/services/users';
 import { branchOptions, headOptions } from '@/server/services/lookups';
 import { formatDate } from '@/lib/format';
 import { UserAccessForm, UserSecurityActions } from '@/components/users/user-access-form';
+import { HandoverLink } from '@/components/users/handover-link';
 import { A } from '@/components/ui/a';
 
 export default async function UserDetail({ params }: { params: Promise<{ locale: string; id: string }> }) {
@@ -69,6 +70,12 @@ export default async function UserDetail({ params }: { params: Promise<{ locale:
               heads={heads.filter((h) => h.id !== u.id)}
             />
           </Card>
+          {!u.lastLoginAt && u.isActive ? (
+            <Card>
+              <CardHeader title={t('users.handover.title')} />
+              <HandoverLink userId={u.id} phone={u.phone} />
+            </Card>
+          ) : null}
           <Card>
             <CardHeader title={t('users.detail.security')} />
             <UserSecurityActions userId={u.id} />

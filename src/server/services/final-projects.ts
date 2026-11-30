@@ -3,6 +3,7 @@
  * Student submits (versioned, resubmit until evaluated) → instructor evaluates on the rubric → head approves
  * (writes an APPROVED FINAL_PROJECT grade) or returns (student may resubmit). Never self-approval.
  */
+import type { Tx } from '../db/prisma';
 import type { Prisma } from '@prisma/client';
 import type { UserCtx } from '../ctx';
 import { assertCan, assertNotSelfApproval, ForbiddenError, NotFoundError } from '../auth/permissions';
@@ -151,4 +152,12 @@ export async function pendingFinalProjects(ctx: UserCtx) {
     include: { student: { select: { nameAr: true, nameEn: true } }, group: { select: { code: true } }, evaluations: { orderBy: { submittedAt: 'desc' }, take: 1 }, brief: { include: { rubric: { include: { criteria: { orderBy: { order: 'asc' } } } } } } },
     take: 100,
   });
+}
+
+/** PDPL erasure: drop the student's final-project files, links and notes (evaluations stay). */
+export async function redactStudentProjectsTx(tx: Tx, studentProfileId: string) {
+  const subs = await tx.finalProjectSubmission.findMany({ where: { studentId: studentProfileId }, select: { files: true }, take: 1000 });
+  const keys = subs.flatMap((s) => ((s.files as { key?: string }[] | null) ?? []).map((f) => f.key).filter((k): k is string => !!k));
+  await tx.finalProjectSubmission.updateMany({ where: { studentId: studentProfileId }, data: { files: [], link: null, notes: null } });
+  return keys;
 }

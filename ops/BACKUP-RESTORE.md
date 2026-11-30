@@ -1,4 +1,4 @@
-# Backup & restore runbook (docs/14 §4) — Phase 5 draft
+# Backup & restore runbook (docs/14 §4) — Phase 6 final
 
 ## Targets
 RPO ≤ 15 min · RTO ≤ 2 h · 30-day retention · encrypted · second region.
@@ -13,6 +13,12 @@ RPO ≤ 15 min · RTO ≤ 2 h · 30-day retention · encrypted · second region.
    ```
    Lifecycle rule: expire after 30 days.
 3. Monthly automated restore test → `ops/restore-tests.log` + platform console.
+
+## Daily encrypted cross-region dump
+`.github/workflows/backup.yml` (03:30 Cairo, also manual) runs `pg_dump -Fc | age -r <recipient>` and uploads to
+`BACKUP_S3_URI` in region B. It **skips until the repository secrets exist** (listed in the workflow header). The
+age **private** key stays offline in the secrets store, never in GitHub. Set a 30-day lifecycle rule on the bucket.
+Status: workflow ready, secrets/bucket pending (launch item).
 
 ## Current production (Neon)
 - Neon keeps WAL history for point-in-time restore (PITR) within the plan's history window; a restore creates a
@@ -34,7 +40,15 @@ RPO ≤ 15 min · RTO ≤ 2 h · 30-day retention · encrypted · second region.
 3. Run `prisma migrate deploy` (no-op if up to date), then `SELECT zmx_apply_tenancy();` to re-assert RLS and grants.
 4. Point `DATABASE_URL` / `MIGRATE_DATABASE_URL` at the new DB, then roll the app and check `/api/health/ready`.
 
-## Per-tenant restore
+## Per-tenant restore (tool: `pnpm ops:tenant-restore`)
+`scripts/ops/tenant-restore.ts --from <backup owner URL> --to <target owner URL> --academy <slug>`:
+- reads one academy's rows from the restored backup (every tenant table has `academyId`);
+- inserts them parents-first in ONE transaction on the target, with the tenant context set (FORCE RLS applies to the owner too);
+- refuses if the target already has rows for that academy; verifies counts before commit;
+- logs `tenant-restore PASS/FAIL` to `ops/restore-tests.log`.
+`--wipe-target-drill` (drills only, `*_drill` databases) empties the tenant first. `pnpm ops:dr-drill` runs it end to end.
+
+### Manual steps (reference)
 1. Restore the full backup into a scratch DB.
 2. Export that academy's rows: `COPY (SELECT * FROM "<T>" WHERE "academyId" = $ID)` for each table that has
    `academyId`, in FK order.

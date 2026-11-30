@@ -1,0 +1,39 @@
+# Daily encrypted logical backup to a second region (docs/14 §4: pg_dump -Fc | age → object storage, 30-day lifecycle).
+# Complements Neon PITR. Activates only once these repository secrets exist:
+#   BACKUP_DATABASE_URL (owner, sslmode=require) · BACKUP_AGE_RECIPIENT (age public key) ·
+#   BACKUP_S3_URI (e.g. s3://zoomix-backups-regionB/daily) · BACKUP_AWS_ACCESS_KEY_ID · BACKUP_AWS_SECRET_ACCESS_KEY · BACKUP_AWS_REGION
+name: backup
+on:
+  schedule: [{ cron: '30 1 * * *' }] # 03:30 Cairo
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      HAS_SECRETS: ${{ secrets.BACKUP_DATABASE_URL != '' && secrets.BACKUP_AGE_RECIPIENT != '' && secrets.BACKUP_S3_URI != '' }}
+    steps:
+      - name: Skip until configured
+        if: env.HAS_SECRETS != 'true'
+        run: echo "backup secrets not configured — skipping (see ops/BACKUP-RESTORE.md)"
+      - name: Install pg_dump 16 + age
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16 age
+      - name: Dump, encrypt, upload
+        if: env.HAS_SECRETS == 'true'
+        env:
+          DB: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          S3_URI: ${{ secrets.BACKUP_S3_URI }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_AWS_REGION }}
+        run: |
+          set -euo pipefail
+          F="zoomix-$(date -u +%F).dump.age"
+          /usr/lib/postgresql/16/bin/pg_dump -Fc "$DB" | age -r "$AGE_RECIPIENT" > "$F"
+          test -s "$F"
+          aws s3 cp "$F" "$S3_URI/$F" --storage-class STANDARD_IA
+          echo "uploaded $F ($(du -h "$F" | cut -f1))"

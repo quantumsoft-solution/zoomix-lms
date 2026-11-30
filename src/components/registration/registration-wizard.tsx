@@ -1,5 +1,6 @@
 'use client';
 import * as React from 'react';
+import { isMinor } from '@/lib/privacy';
 import { useLocale, useTranslations } from 'next-intl';
 import { CheckCircle2, Printer, Search, UserPlus, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -108,7 +109,9 @@ export function RegistrationWizard({
     if (r.ok) setDups(r.data);
   };
 
-  const studentValid = mode === 'existing' ? !!existing?.studentId : student.nameAr.trim().length > 1 && student.nameEn.trim().length > 1 && (student.phone.trim().length >= 10 || student.email.includes('@'));
+  const minor = student.birthDate ? isMinor(new Date(`${student.birthDate}T00:00:00Z`)) : false;
+  const [consent, setConsent] = React.useState(false);
+  const studentValid = mode === 'existing' ? !!existing?.studentId : student.nameAr.trim().length > 1 && student.nameEn.trim().length > 1 && (student.phone.trim().length >= 10 || student.email.includes('@')) && consent && (!minor || student.guardianName.trim().length > 1);
   const groupValid = waitlist || !!groupId;
   const prereqOk = !prereq || prereq.ok || (canOverride && overrideReason.trim().length >= 3);
   const steps = [t('reg.steps.student'), t('reg.steps.program'), t('reg.steps.group'), t('reg.steps.fees')];
@@ -123,7 +126,7 @@ export function RegistrationWizard({
         mode === 'new'
           ? ({
               role: 'STUDENT', nameAr: student.nameAr, nameEn: student.nameEn, phone: student.phone, email: student.email, birthDate: student.birthDate || undefined,
-              gender: (student.gender || undefined) as never, nationalId: student.nationalId, guardianName: student.guardianName || undefined, guardianPhone: student.guardianPhone, source: student.source, branchId: undefined,
+              gender: (student.gender || undefined) as never, nationalId: student.nationalId, guardianName: student.guardianName || undefined, guardianPhone: student.guardianPhone, source: student.source, branchId: undefined, consentBy: consent ? (minor ? 'GUARDIAN' : 'SELF') : undefined,
             } as never)
           : undefined,
       levelId,
@@ -212,6 +215,13 @@ export function RegistrationWizard({
                 </Field>
                 <Field label={t('users.form.guardianName')} htmlFor="r-gn"><Input id="r-gn" value={student.guardianName} onChange={(e) => setStudent({ ...student, guardianName: e.target.value })} /></Field>
                 <Field label={t('users.form.guardianPhone')} htmlFor="r-gp"><PhoneInput id="r-gp" value={student.guardianPhone} onChange={(e) => setStudent({ ...student, guardianPhone: e.target.value })} /></Field>
+                <label className="sm:col-span-2 flex items-start gap-2 text-small" data-testid="reg-consent">
+                  <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="size-4 mt-0.5 accent-[var(--primary-600)]" />
+                  <span>
+                    {minor ? t('privacy.consentGuardian') : t('privacy.consentStaff')}{' '}
+                    <A href={`/${locale}/privacy`} target="_blank" className="text-primary-600 font-medium">{t('privacy.readNotice')}</A>
+                  </span>
+                </label>
                 {dups.length ? (
                   <div className="sm:col-span-2 bg-warning-bg text-warning rounded-[12px] p-3 flex flex-wrap items-center gap-3">
                     <span className="flex-1">{t('reg.duplicateFound', { name: (ar ? dups[0].nameAr : dups[0].nameEn) ?? '', code: dups[0].studentCode ?? '' })}</span>

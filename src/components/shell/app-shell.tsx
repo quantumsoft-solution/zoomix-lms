@@ -15,9 +15,11 @@ export function AppShell({
   topbar,
   bottomTabs,
   impersonation,
+  maintenance,
   children,
 }: {
   impersonation?: { active: boolean; endsAt?: string | null } | null;
+  maintenance?: { startsAt: string; endsAt: string; message: string; readOnly: boolean; active: boolean }[];
   sidebar: SidebarProps;
   topbar: Omit<TopbarProps, 'onOpenMenu'>;
   bottomTabs: NavItem[] | null;
@@ -34,6 +36,7 @@ export function AppShell({
       <Sidebar {...sidebar} />
       <MobileDrawer {...sidebar} open={open} onClose={close} />
       <div className="flex-1 min-w-0 flex flex-col">
+        {maintenance?.length ? <MaintenanceBanner windows={maintenance} /> : null}
         {impersonation?.active ? (
           <SupportBanner endsAt={impersonation.endsAt ?? null} label={t('impersonation')} endLabel={t('endSupport')} endsLabel={t('supportEnds')} />
         ) : null}
@@ -43,6 +46,21 @@ export function AppShell({
         </main>
       </div>
       {bottomTabs ? <BottomTabs items={bottomTabs} homeHref={sidebar.homeHref} /> : null}
+    </div>
+  );
+}
+
+/** Maintenance banner (docs/14 §8): from 48 h before; "read-only now" while a read-only window is active. */
+function MaintenanceBanner({ windows }: { windows: { startsAt: string; endsAt: string; message: string; readOnly: boolean; active: boolean }[] }) {
+  const t = useTranslations('status');
+  const locale = useLocale();
+  const fmt = (iso: string) => new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Cairo' }).format(new Date(iso));
+  const w = windows[0];
+  const active = w.active; // computed on the server (no hydration drift)
+  return (
+    <div role="status" className={cn('text-small font-medium px-4 py-2 text-center no-print', active && w.readOnly ? 'bg-warning text-white' : 'bg-info-bg text-info')} data-testid="maintenance-banner">
+      <span>{w.message}</span> · <bdi>{fmt(w.startsAt)}</bdi> — <bdi>{fmt(w.endsAt)}</bdi>
+      {w.readOnly ? <span> · {active ? t('readOnlyNow') : t('readOnly')}</span> : null}
     </div>
   );
 }

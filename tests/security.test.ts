@@ -130,3 +130,15 @@ describe('path deployment: single-tenant mode (D39)', () => {
     expect(classifyHost('zoomix-lms-console.vercel.app', cfg)).toEqual({ kind: 'platform' });
   });
 });
+
+describe('Phase 6 ASVS fixes', () => {
+  it('V2.1.2: passwords longer than 128 characters are rejected; 64-char passphrases allowed', async () => {
+    const { passwordPolicyErrors } = await import('@/server/auth/password');
+    expect(passwordPolicyErrors(`${'a1'.repeat(32)}`)).toEqual([]);
+    expect(passwordPolicyErrors(`${'a1'.repeat(65)}`)).toContain('tooLong');
+  });
+  it('error text scrubbing removes emails, phones and national IDs before error tracking', async () => {
+    const { scrubText } = await import('@/server/observability/errors');
+    expect(scrubText('dup user a.b@x.com 01012345678 nid 29001011234567')).toBe('dup user [email] [phone] nid [nid]');
+  });
+});

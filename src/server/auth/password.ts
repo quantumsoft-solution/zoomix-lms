@@ -32,6 +32,7 @@ const COMMON = new Set([
 export function passwordPolicyErrors(pw: string): string[] {
   const errs: string[] = [];
   if (pw.length < 10) errs.push('tooShort');
+  if (pw.length > 128) errs.push('tooLong'); // ASVS V2.1.2 (also caps argon2 work per attempt)
   if (!/[A-Za-z؀-ۿ]/.test(pw) || !/\d/.test(pw)) errs.push('lettersAndNumbers');
   if (COMMON.has(pw.toLowerCase())) errs.push('common');
   return errs;

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Opt-in pre-commit secret scan (docs/12 §5): `git config core.hooksPath .githooks` once per clone.
+# Scans only the staged changes; blocks the commit on any finding.
+set -euo pipefail
+command -v docker >/dev/null || { echo "pre-commit: docker not found — skipping gitleaks (CI still scans)"; exit 0; }
+docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --staged --no-banner --config /repo/.gitleaks.toml --redact

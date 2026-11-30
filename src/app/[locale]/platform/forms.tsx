@@ -4,9 +4,10 @@ import { useActionState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { useToast } from '@/components/ui/toast';
-import { createAcademyAction, inviteAdminAction, platform2faAction, platformLoginAction, requestExportAction, setStatusAction, startSupportAction, updatePlanAction, endSupportFromConsoleAction } from './actions';
+import { createAcademyAction, inviteAdminAction, platform2faAction, platformLoginAction, requestExportAction, setStatusAction, startSupportAction, updatePlanAction, endSupportFromConsoleAction, scheduleMaintenanceAction, cancelMaintenanceAction } from './actions';
 
 export function PlatformLoginForm() {
   const t = useTranslations('auth');
@@ -17,7 +18,7 @@ export function PlatformLoginForm() {
       <input type="hidden" name="locale" value={locale} />
       {s.error ? <p role="alert" className="bg-danger-bg text-danger rounded-[10px] px-3.5 py-2.5 font-medium">{t(`errors.${s.error}`, { minutes: 15 })}</p> : null}
       <Field label={t('identifier')} htmlFor="email"><Input id="email" name="email" type="email" dir="ltr" required autoComplete="username" /></Field>
-      <Field label={t('password')} htmlFor="password"><Input id="password" name="password" type="password" required autoComplete="current-password" /></Field>
+      <Field label={t('password')} htmlFor="password"><PasswordInput id="password" name="password" required autoComplete="current-password" /></Field>
       <Button type="submit" size="lg" disabled={pending}>{t('submit')}</Button>
     </form>
   );
@@ -200,4 +201,44 @@ export function OpenSupportSessions({ grants }: { grants: { id: string; expiresA
       ))}
     </ul>
   );
+}
+
+export function MaintenanceForm({ academies }: { academies: { id: string; name: string }[] }) {
+  const t = useTranslations();
+  const { run, pending } = useRun();
+  const router = useRouter();
+  return (
+    <form
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const r = await run(scheduleMaintenanceAction({ academyId: String(fd.get('academyId') ?? ''), startsAt: String(fd.get('startsAt')), endsAt: String(fd.get('endsAt')), messageAr: String(fd.get('messageAr')), messageEn: String(fd.get('messageEn')), readOnly: fd.get('readOnly') === 'on' }), t('platform.updated'));
+        if (r.ok) {
+          (e.target as HTMLFormElement).reset();
+          router.refresh();
+        }
+      }}
+    >
+      <Field label={t('platform.mw.scope')} htmlFor="mw-scope">
+        <select id="mw-scope" name="academyId" className="h-10 rounded-md border border-border-strong bg-surface px-3">
+          <option value="">{t('platform.mw.all')}</option>
+          {academies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </Field>
+      <label className="flex items-center gap-2 self-end h-10"><input type="checkbox" name="readOnly" defaultChecked className="size-4 accent-[var(--primary-600)]" />{t('platform.mw.readOnly')}</label>
+      <Field label={t('platform.mw.starts')} htmlFor="mw-s"><Input id="mw-s" name="startsAt" type="datetime-local" required /></Field>
+      <Field label={t('platform.mw.ends')} htmlFor="mw-e"><Input id="mw-e" name="endsAt" type="datetime-local" required /></Field>
+      <Field label={t('common.nameAr')} htmlFor="mw-ar"><Input id="mw-ar" name="messageAr" required defaultValue="صيانة مجدولة للنظام" /></Field>
+      <Field label={t('common.nameEn')} htmlFor="mw-en"><Input id="mw-en" name="messageEn" dir="ltr" required defaultValue="Scheduled system maintenance" /></Field>
+      <div><Button type="submit" disabled={pending}>{t('platform.mw.schedule')}</Button></div>
+    </form>
+  );
+}
+
+export function CancelMaintenanceButton({ id }: { id: string }) {
+  const t = useTranslations();
+  const { run, pending } = useRun();
+  const router = useRouter();
+  return <Button size="sm" variant="secondary" disabled={pending} onClick={async () => { if ((await run(cancelMaintenanceAction({ id }), t('platform.updated'))).ok) router.refresh(); }}>{t('platform.mw.cancel')}</Button>;
 }

@@ -171,6 +171,11 @@ export async function getTenantObject(academyId: string, key: string) {
   assertTenantKey(academyId, key);
   return storage().get(key);
 }
+/** Delete one object (keys are unique random ids, so the prefix match hits exactly this key). */
+export async function deleteTenantObject(academyId: string, key: string) {
+  assertTenantKey(academyId, key);
+  return storage().deletePrefix(key);
+}
 export async function deleteTenantObjects(academyId: string) {
   return storage().deletePrefix(`${academyId}/`);
 }

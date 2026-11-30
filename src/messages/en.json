@@ -202,7 +202,23 @@
     "lowOccupancy": "Low occupancy",
     "fullWaiting": "Full · {count} waiting",
     "IN_PROGRESS": "In progress",
-    "GRADED": "Graded"
+    "GRADED": "Graded",
+    "title": "Service status",
+    "allOk": "All systems operational",
+    "degraded": "Some services are degraded — we're on it",
+    "components": "Components",
+    "c": {
+      "db": "Database & application",
+      "storage": "File storage",
+      "queue": "Notifications & background jobs"
+    },
+    "operational": "Operational",
+    "down": "Degraded",
+    "maintenance": "Scheduled maintenance",
+    "noMaintenance": "No scheduled maintenance",
+    "readOnly": "read-only during maintenance",
+    "readOnlyNow": "read-only now",
+    "checkedAt": "Last checked: {time}"
   },
   "errors": {
     "notFoundTitle": "Page not found",
@@ -267,7 +283,14 @@
     "attemptExpired": "Time is up — your answers were submitted",
     "supportSessionOpen": "You already have an open support session",
     "alreadySubmitted": "Already submitted",
-    "kpiNoDefinition": "Create a KPI definition first"
+    "kpiNoDefinition": "Create a KPI definition first",
+    "consentRequired": "You must accept the privacy notice",
+    "guardianConsentRequired": "Student under 18: guardian consent and name are required",
+    "confirmMismatch": "The confirmation code does not match",
+    "activeEnrollment": "The student is in {count} active group(s) — withdraw first",
+    "maintenance": "The system is in maintenance (read-only) until {until}. Please try later.",
+    "scanUnavailable": "File scanning is unavailable right now — try the upload again shortly",
+    "alreadyActivated": "This account is already active — use “Reset password”"
   },
   "coming": {
     "title": "This screen is being built",
@@ -301,7 +324,8 @@
       "currentWrong": "Current password is incorrect",
       "mismatch": "Passwords don't match",
       "tokenInvalid": "Reset link is invalid or expired",
-      "breached": "This password appeared in known data breaches — choose another"
+      "breached": "This password appeared in known data breaches — choose another",
+      "tooLong": "Password is longer than 128 characters"
     },
     "forgotTitle": "Reset your password",
     "forgotSubtitle": "Enter your email or mobile and we'll send you a reset link.",
@@ -324,7 +348,14 @@
     "recoveryBody": "Save these codes somewhere safe. Each works once if you lose your phone. They won't be shown again.",
     "continue": "Continue",
     "suspendedTitle": "Academy temporarily suspended",
-    "suspendedBody": "This academy is temporarily suspended. Please contact the academy administration."
+    "suspendedBody": "This academy is temporarily suspended. Please contact the academy administration.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "meter": {
+      "length": "10–128 characters",
+      "mix": "letters and digits",
+      "long": "14+ characters (stronger)"
+    }
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -462,6 +493,16 @@
         "groupFull": "Group is full",
         "paidExceedsPrice": "Paid amount exceeds the level price"
       }
+    },
+    "handover": {
+      "title": "Activation link",
+      "help": "This account has never signed in. Create a set-password link and hand it to its owner (WhatsApp or copy) — useful when email isn't set up.",
+      "create": "Create activation link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "whatsapp": "Send via WhatsApp",
+      "once": "Single use, valid 72 hours. Creating a new link cancels the previous one.",
+      "message": "Welcome to the platform 👋 Open the link to set your password and sign in:"
     }
   },
   "profile": {
@@ -493,7 +534,22 @@
       "password": {
         "reset": "Password reset link"
       },
-      "generic": "Notification"
+      "generic": "Notification",
+      "security": {
+        "passwordChanged": "Your password was changed — if this wasn't you, contact the administration now",
+        "2faChanged": "Two-factor authentication was enabled on your account",
+        "2faResetChanged": "An administrator reset your two-factor authentication — set it up again at sign-in",
+        "alert": "Security alert: unusual activity on the academy — review the audit log"
+      },
+      "support": {
+        "started": "A support session started on an admin account",
+        "ended": "The support session ended"
+      },
+      "tenant": {
+        "export": {
+          "ready": "The academy data export is ready"
+        }
+      }
     }
   },
   "branches": {
@@ -817,6 +873,17 @@
       "request": "Request export",
       "requested": "Export started — the academy admins will be notified",
       "note": "A ZIP of all tables and files is built inside the academy. Only the academy admins can download it."
+    },
+    "mw": {
+      "title": "Maintenance windows",
+      "sub": "Users see a banner 48 h ahead; read-only during the window (max 24 h, Cairo time)",
+      "scope": "Scope",
+      "all": "All academies",
+      "readOnly": "Read-only during the window",
+      "starts": "Starts",
+      "ends": "Ends",
+      "schedule": "Schedule",
+      "cancel": "Cancel"
     }
   },
   "reg": {
@@ -1609,5 +1676,66 @@
     },
     "done": "Created {created} · failed {failed}",
     "createdRefs": "Created codes"
+  },
+  "privacy": {
+    "title": "Privacy notice",
+    "subtitle": "How {academy} collects, uses and protects your personal data — version {version}",
+    "readNotice": "Read the privacy notice",
+    "consentPublic": "I agree to my data being processed to contact me about registration, per the privacy notice.",
+    "consentStaff": "The student has read the privacy notice and consents to processing for training and follow-up.",
+    "consentGuardian": "The student is under 18: the guardian has read the privacy notice and consents on their behalf (guardian name required).",
+    "s": {
+      "who": {
+        "h": "Who we are",
+        "p": "{academy} is the controller of your data. The platform is operated by a service provider that processes data only on its behalf."
+      },
+      "data": {
+        "h": "Data we collect",
+        "p": "Name, contact details, birth date, gender, national ID (optional, encrypted), guardian details, plus enrollments, attendance, grades, payments, certificates and sign-in records."
+      },
+      "purposes": {
+        "h": "Why we use it",
+        "p": "To deliver training, run groups and schedules, track attendance and assessment, issue and verify receipts and certificates, contact you, and protect your account."
+      },
+      "sharing": {
+        "h": "Sharing",
+        "p": "We never sell your data. The public certificate check shows only name, program, level, issue date and status."
+      },
+      "retention": {
+        "h": "Retention",
+        "p": "Inactive student records are anonymized 5 years after the last enrollment; the audit trail is kept 7 years; sign-in attempt records 90 days."
+      },
+      "rights": {
+        "h": "Your rights",
+        "p": "You may request a copy of your data, its correction or erasure. Contact {academy}'s administration; the request is carried out and recorded in the audit trail."
+      },
+      "security": {
+        "h": "Security",
+        "p": "Encrypted connections, role-based access, full isolation between academies, encryption of sensitive fields, and two-factor sign-in for staff. Breaches are reported to the regulator within 72 hours."
+      },
+      "minors": {
+        "h": "Students under 18",
+        "p": "A guardian's consent is recorded before the student file is created."
+      }
+    },
+    "dsr": {
+      "title": "Data-subject requests",
+      "sub": "Data-protection law: a copy of the student's data, or erasure on request. Both need re-authentication and are audited.",
+      "export": "Export student data",
+      "exporting": "Preparing… {progress}%",
+      "download": "Download data file",
+      "erase": "Erase student data",
+      "eraseWarning": "This cannot be undone. Identifiers, uploaded files, messages and sessions are removed; financial and academic records that must be kept stay linked to an anonymous file. Withdraw the student from active groups first.",
+      "typeCode": "Type the student code to confirm: {code}",
+      "eraseConfirm": "Erase permanently",
+      "erased": "Student data erased",
+      "alreadyErased": "This student's data has been erased."
+    },
+    "consentLabel": "Privacy consent",
+    "consentOffline": "Not recorded online (paper / legacy)",
+    "by": {
+      "SELF": "student",
+      "GUARDIAN": "guardian"
+    }
   }
 }

@@ -5,12 +5,14 @@
 import { ensureQueue, getBoss } from './boss';
 import { handlers } from './handlers';
 import { log } from '../observability/logger';
+import { reportError } from '../observability/errors';
 
 let registered = false;
 async function registerAll() {
   if (registered) return;
   await import('../services/users-import');
   await import('../services/data-migration');
+  await import('../services/privacy');
   await import('../services/audit-log');
   await import('../services/payments');
   await import('../services/stats');
@@ -41,6 +43,7 @@ export async function drainQueues(budgetMs = 20_000, only?: string[]) {
         } catch (e) {
           await boss.fail(name, job.id, { message: e instanceof Error ? e.message : String(e) });
           log.warn('jobs.failed', { name, jobId: job.id });
+          reportError(e, { where: `job:${name}`, academyId: (job.data as { academyId?: string })?.academyId });
         }
       }
     }
@@ -60,6 +63,8 @@ export async function enqueueRelays() {
   const { enqueueDuePurges } = await import('../platform/tenant-data');
   await sweepExpiredGrants().catch((e) => log.warn('support.sweep_failed', { err: String(e) }));
   await enqueueDuePurges().catch((e) => log.warn('purge.enqueue_failed', { err: String(e) }));
+  const { sweepPlatformRetention } = await import('../platform/retention');
+  await sweepPlatformRetention().catch((e) => log.warn('retention.sweep_failed', { err: String(e) }));
   for (const a of academies) {
     await enqueue('outbox.relay', { academyId: a.id }, { singletonKey: `relay:${a.id}:${win}` });
     // daily finance job (overdue + reminders) — once per academy per day (docs/05 M12)

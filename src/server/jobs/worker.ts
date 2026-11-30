@@ -16,6 +16,7 @@ async function main() {
   // modules that register job handlers
   await import('../services/users-import');
   await import('../services/data-migration');
+  await import('../services/privacy');
   await import('../services/audit-log');
   await import('../services/payments');
   await import('../services/stats');

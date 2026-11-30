@@ -3,6 +3,7 @@
  * Direct threads: student ↔ an instructor of a group the student is CURRENTLY enrolled in (docs/02 note).
  * Group threads: instructor → own group; students may reply if enabled.
  */
+import type { Tx } from '../db/prisma';
 import type { UserCtx } from '../ctx';
 import { assertCan, ForbiddenError, NotFoundError } from '../auth/permissions';
 import { DomainError } from '../core/errors';
@@ -105,4 +106,12 @@ export async function sendMessage(ctx: UserCtx, input: { threadId: string; body:
     for (const p of t.participants) if (p.userId !== ctx.user.id) await notify(tx, { userId: p.userId, type: 'message.new', title: body.slice(0, 60), data: { threadId: t.id } });
     return { id: m.id };
   });
+}
+
+/** PDPL erasure: redact message bodies/attachments the user authored; returns attachment keys to delete. */
+export async function redactMessagesByTx(tx: Tx, userId: string) {
+  const msgs = await tx.message.findMany({ where: { senderId: userId }, select: { attachments: true }, take: 10_000 });
+  const keys = msgs.flatMap((m) => ((m.attachments as { key?: string }[] | null) ?? []).map((a) => a.key).filter((k): k is string => !!k));
+  await tx.message.updateMany({ where: { senderId: userId }, data: { body: '—', attachments: [] } });
+  return keys;
 }

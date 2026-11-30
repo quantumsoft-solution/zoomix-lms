@@ -4,3 +4,5 @@
 2026-11-29T11:56:51Z restore-test PASS migrations=5 rls_tables=68 tables_match=yes
 2026-11-29T13:18:56Z restore-test PASS migrations=7 rls_tables=69 tables_match=yes
 2026-11-29T17:41:19Z restore-test PASS migrations=7 rls_tables=69 tables_match=yes
+2026-11-29T18:52:17.706Z tenant-restore PASS academy=demo2 tables=69 rows=75558 seconds=50.8
+2026-11-29T18:52:18Z dr-drill PASS source=zoomix_perf dump=6.9M backup_s=3 restore_s=10 serve_s=7 rto_s=20 (target 7200) migrations_ok=yes ready=yes login=200 tenant_restore=yes tenant_s=53

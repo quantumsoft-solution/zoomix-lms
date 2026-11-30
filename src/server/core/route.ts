@@ -7,6 +7,8 @@ import { makeCtx, type UserCtx } from '../ctx';
 import { hasFreshStepUp } from '../services/auth';
 import { DomainError } from './errors';
 import { log } from '../observability/logger';
+import { assertWritable } from '../platform/maintenance';
+import { reportError, scrubText } from '../observability/errors';
 
 /**
  * Guarded route handler (docs/12 AC-1): tenant → session → assertCan → (step-up) → handler.
@@ -26,6 +28,7 @@ export function guardedRoute(
         if (!origin || !allowed.has(new URL(origin).host)) return new Response('Forbidden', { status: 403 });
       }
       const tenant = await requireTenant();
+      if (req.method !== 'GET' && req.method !== 'HEAD') await assertWritable(tenant.id); // maintenance (docs/14 §8)
       const s = await getSession();
       if (!s || s.twoFactorPending) return new Response('Unauthorized', { status: 401 });
       assertCan(s.user, opts.module, opts.action);
@@ -35,7 +38,8 @@ export function guardedRoute(
       if (e instanceof NotFoundError) return new Response('Not found', { status: 404 });
       if (e instanceof ForbiddenError) return new Response('Forbidden', { status: 403 });
       if (e instanceof DomainError) return Response.json({ error: e.code, params: e.params }, { status: e.status });
-      log.error('route.failed', { requestId: meta.requestId, err: e instanceof Error ? e.message : String(e) });
+      log.error('route.failed', { requestId: meta.requestId, err: e instanceof Error ? scrubText(e.message) : 'error' });
+      reportError(e, { where: `route:${new URL(req.url).pathname}`, requestId: meta.requestId });
       return Response.json({ error: 'server', ref: meta.requestId }, { status: 500 });
     }
   };

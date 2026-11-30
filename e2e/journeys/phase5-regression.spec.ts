@@ -67,7 +67,7 @@ for (const r of ROLES) {
 test('@mobile public pages: login, register, verify — a11y', async ({ page }) => {
   const failures: string[] = [];
   const errors: string[] = [];
-  for (const p of ['/ar/login', '/en/login', '/ar/register', '/ar/verify', '/ar/forgot-password']) await audit(page, p, errors, failures);
+  for (const p of ['/ar/login', '/en/login', '/ar/register', '/ar/verify', '/ar/forgot-password', '/ar/privacy', '/en/privacy', '/ar/status']) await audit(page, p, errors, failures);
   expect(failures, failures.join('\n')).toEqual([]);
 });
 
@@ -117,4 +117,24 @@ test('receptionist cannot reach data migration (404) nor its template (403)', as
   await loginAs(page, 'reception.nc@zoomix.academy');
   expect((await page.goto(`${BASE()}/ar/app/admin/migration`))?.status()).toBe(404);
   expect(await page.evaluate(async () => (await fetch('/api/migration/template?kind=groups')).status)).toBe(403);
+});
+
+test('PDPL: admin sees data-subject requests on a student file; receptionist does not', async ({ page }) => {
+  await loginAs(page, 'reception.nc@zoomix.academy');
+  await page.goto(`${BASE()}/ar/app/reception/students`);
+  const sHref = (await page.locator('main a[href*="/reception/students/"]').first().getAttribute('href'))!;
+  await page.goto(`${BASE()}${sHref}`);
+  await expect(page.getByText('موافقة الخصوصية')).toBeVisible();
+  await expect(page.getByTestId('privacy-panel')).toHaveCount(0);
+  const id = sHref.split('/students/')[1].split(/[?#]/)[0];
+  await loginAs(page, 'admin@zoomix.academy');
+  expect((await page.goto(`${BASE()}/ar/app/admin/students/${id}`))?.status()).toBe(200);
+  await expect(page.getByTestId('privacy-panel')).toBeVisible();
+});
+
+test('status page reports component health without internals', async ({ page }) => {
+  await page.goto(`${BASE()}/ar/status`);
+  await expect(page.getByTestId('status-overall')).toBeVisible();
+  const html = await page.content();
+  expect(html).not.toMatch(/postgres|SELECT|stack|Error:/i);
 });

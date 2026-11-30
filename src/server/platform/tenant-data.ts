@@ -14,6 +14,7 @@ import { buildWorkbook } from '../excel/sheet';
 import { deleteTenantObjects, getTenantObject, listTenantObjects, makeKey, putTenantObject } from '../storage/storage';
 import { log } from '../observability/logger';
 import { limit } from '../security/rate-limit';
+import { securityAlert } from '../security/alerts';
 import { DomainError } from '../core/errors';
 import { notify } from '../services/notifications';
 
@@ -91,6 +92,7 @@ export async function runTenantExport(academyId: string, jobId: string) {
     const key = makeKey(academyId, 'exports', 'zip');
     await putTenantObject(academyId, key, zip, 'application/zip');
     log.security('tenant.export.done', { academyId, bytes: zip.length });
+    await securityAlert('largeExport', academyId, { kind: 'tenant.export', bytes: zip.length });
     await tenantTx(academyId, async (tx) => {
       const admins = await tx.user.findMany({ where: { role: 'ADMIN', isActive: true }, select: { id: true }, take: 50 });
       for (const a of admins) await notify(tx, { userId: a.id, type: 'tenant.export.ready', title: '', data: { jobId }, channels: ['inApp', 'email'] });

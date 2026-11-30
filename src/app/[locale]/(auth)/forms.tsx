@@ -3,6 +3,7 @@ import * as React from 'react';
 import { useActionState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Field, Input } from '@/components/ui/input';
 import { changePasswordAction, enrollTotpAction, forgotAction, loginAction, resetAction, twoFactorAction, type FormState } from './actions';
 import { A } from '@/components/ui/a';
@@ -28,7 +29,7 @@ export function LoginForm({ next }: { next?: string }) {
         <Input id="identifier" name="identifier" autoComplete="username" required dir="ltr" className="text-start" />
       </Field>
       <Field label={t('password')} htmlFor="password">
-        <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="password" name="password" autoComplete="current-password" required />
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
         {t('submit')}
@@ -60,13 +61,13 @@ export function ChangePasswordForm() {
       <input type="hidden" name="locale" value={locale} />
       <PasswordErrors errors={state.errors} />
       <Field label={t('currentPassword')} htmlFor="current">
-        <Input id="current" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="current" name="current" autoComplete="current-password" required />
       </Field>
       <Field label={t('newPassword')} htmlFor="next" help={t('policy')}>
-        <Input id="next" name="next" type="password" autoComplete="new-password" required minLength={10} />
+        <PasswordInput meter id="next" name="next" autoComplete="new-password" required minLength={10} />
       </Field>
       <Field label={t('confirmPassword')} htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
         {t('changeTitle')}
@@ -111,10 +112,10 @@ export function ResetForm({ token }: { token: string }) {
       <input type="hidden" name="token" value={token} />
       <PasswordErrors errors={state.errors} />
       <Field label={t('newPassword')} htmlFor="next" help={t('policy')}>
-        <Input id="next" name="next" type="password" autoComplete="new-password" required minLength={10} />
+        <PasswordInput meter id="next" name="next" autoComplete="new-password" required minLength={10} />
       </Field>
       <Field label={t('confirmPassword')} htmlFor="confirm">
-        <Input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
       </Field>
       <Button type="submit" size="lg" disabled={pending}>
         {t('resetTitle')}

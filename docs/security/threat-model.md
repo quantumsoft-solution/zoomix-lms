@@ -133,3 +133,24 @@
 | — | Inaccessible UI excludes users | axe WCAG 2 A/AA crawl of every role screen at 1440 and 360 px; AA color tokens (D56) | `e2e/journeys/phase5-regression.spec.ts` |
 
 **Residual:** full 5k-VU k6 peak needs a horizontally scaled staging environment (Phase 6). The client i18n bundle ships every namespace, about 48 KB uncompressed per page. Trimming it to the client namespaces is a follow-up.
+
+## Phase 6 — Security verification & launch hardening
+| STRIDE | Threat | Mitigation | Test / evidence |
+|---|---|---|---|
+| I | Data-subject export abused to exfiltrate a student's data | Admin only, step-up, audited, rate-limited (`export`), never from a support session, download creator-only + signed 5-min URL | `tests/services/privacy.test.ts`, download route rule |
+| T/R | Erasure used to destroy evidence | Erasure keeps financial/academic records (anonymized), needs typed student code + reason, blocked with active enrollments, audit entry kept (append-only) | privacy tests |
+| I | Retention sweep wipes the wrong students | Strict predicate (created & last activity ≥ 5 y, no ACTIVE/recent enrollment, no recent login), bounded per run, audited as system | retention test |
+| D/T | Writes during maintenance corrupt a migration | Read-only windows reject every Server Action / mutating route (503 `maintenance`); banner 48 h ahead | `tests/services/hardening.test.ts` |
+| R | Attacks go unnoticed | Alert rules (failed logins/tenant, denials/user, large exports, impersonation) → security log + admin notification; CSP violation reports | hardening tests, `ops/INCIDENT.md` |
+| I | Error tracking leaks PII | `ErrorReporter` sends type/message/stack only, messages scrubbed (email/phone/national ID), no bodies/cookies/headers | `tests/security.test.ts` scrubText |
+| E | Malware upload served to other users | ClamAV adapter, fail-closed | fake-clamd test; production host = launch item G3 |
+| S | Weak/overlong passwords, shoulder-surfing | 128-char cap (also bounds argon2 cost), show/hide toggle, live strength meter, credential-change notifications | security tests |
+| — | Isolation only proven on toy data | RLS-only check on the production-like dataset: 3 academies × 69 tables × 230k rows, re-homing + foreign inserts rejected | `ops/isolation-checks.log` |
+| — | Backups that don't restore | DR drill: full restore + serve + per-tenant restore | `ops/restore-tests.log`, `ops/DR.md` |
+
+**Residual (launch blockers):**
+- Production SMS provider (G1).
+- Log drain with retention (G2).
+- clamd host (G3).
+- Daily encrypted cross-region dump to region B (docs/14 §4). Neon PITR is the only backup today.
+- Staging environment for the external pentest and the 5k-VU k6 peak.

@@ -1,6 +1,7 @@
 'use client';
+import { A } from '@/components/ui/a';
 import { useActionState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Field, Input, PhoneInput, Select } from '@/components/ui/input';
@@ -8,6 +9,7 @@ import { publicRequestAction } from './actions';
 
 export function PublicRegisterForm({ programs, branches }: { programs: { id: string; label: string }[]; branches: { id: string; label: string }[] }) {
   const t = useTranslations();
+  const locale = useLocale();
   const [s, action, pending] = useActionState(publicRequestAction, {});
   if (s.ok)
     return (
@@ -30,6 +32,10 @@ export function PublicRegisterForm({ programs, branches }: { programs: { id: str
       <Field label={t('pub.preferredTime')} htmlFor="preferredTime"><Input id="preferredTime" name="preferredTime" /></Field>
       {/* honeypot: hidden from humans, bots fill it (M4 AC) */}
       <div aria-hidden className="absolute -start-[9999px] w-px h-px overflow-hidden"><label htmlFor="website">{t('common.optional')}</label><input id="website" name="website" tabIndex={-1} autoComplete="off" /></div>
+      <label className="sm:col-span-2 flex items-start gap-2 text-small">
+        <input type="checkbox" name="consent" required className="size-4 mt-0.5 accent-[var(--primary-600)]" />
+        <span>{t('privacy.consentPublic')} <A href={`/${locale}/privacy`} target="_blank" className="text-primary-600 font-medium">{t('privacy.readNotice')}</A></span>
+      </label>
       <div className="sm:col-span-2"><Button type="submit" size="lg" disabled={pending} className="w-full sm:w-auto">{t('pub.submit')}</Button></div>
     </form>
   );

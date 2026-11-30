@@ -3,6 +3,7 @@
  * Scores flow into GradeEntry as DRAFT (grades.ts owns approval). Students never see a score or correct
  * answers before the grade is APPROVED (M9 AC).
  */
+import type { Tx } from '../db/prisma';
 import { randomInt } from 'node:crypto';
 import type { Prisma, QuestionType } from '@prisma/client';
 import type { UserCtx } from '../ctx';
@@ -352,4 +353,12 @@ export async function assignmentSubmissions(ctx: UserCtx, assignmentId: string) 
   const a = await ctx.db.assignment.findFirst({ where: { AND: [scopeWhere(ctx.user, 'assessments', 'assignment'), { id: assignmentId }] }, include: { submissions: { include: { student: { select: { nameAr: true, nameEn: true } } }, orderBy: { submittedAt: 'asc' } } } });
   if (!a) throw new NotFoundError();
   return a;
+}
+
+/** PDPL erasure: drop the student's free text, links and uploaded files from submissions (scores stay). */
+export async function redactStudentWorkTx(tx: Tx, studentProfileId: string) {
+  const subs = await tx.submission.findMany({ where: { studentId: studentProfileId }, select: { files: true }, take: 10_000 });
+  const keys = subs.flatMap((s) => ((s.files as { key?: string }[] | null) ?? []).map((f) => f.key).filter((k): k is string => !!k));
+  await tx.submission.updateMany({ where: { studentId: studentProfileId }, data: { text: null, link: null, files: [] } });
+  return keys;
 }

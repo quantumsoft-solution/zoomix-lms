@@ -1,0 +1,68 @@
+# CI (docs/12 §8, docs/14 §5): every push / PR to main.
+# checks: lint (eslint + security plugin + i18n + guards + boundaries), typecheck, unit + authz + tenancy tests on a
+#         real Postgres 16 with the RLS roles, production build, JS-per-route budget.
+# security: gitleaks (secrets), Semgrep (SAST), pnpm audit (SCA, high/critical).
+# Test-only keys are generated per run — nothing secret is stored in the repo.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request: { branches: [main] }
+permissions: { contents: read }
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: zoomix, POSTGRES_PASSWORD: zoomix, POSTGRES_DB: zoomix }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U zoomix" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://zoomix_app:zoomix_app@localhost:5432/zoomix
+      MIGRATE_DATABASE_URL: postgresql://zoomix:zoomix@localhost:5432/zoomix
+      TEST_DATABASE_URL: postgresql://zoomix_app:zoomix_app@localhost:5432/zoomix_test
+      TEST_MIGRATE_DATABASE_URL: postgresql://zoomix:zoomix@localhost:5432/zoomix_test
+      APP_URL: http://localhost:3000
+      PLATFORM_BASE_DOMAIN: localhost
+      PLATFORM_HOST: console.localhost
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - name: Test-only secrets (generated per run)
+        run: |
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "HMAC_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "FIELD_ENC_KEYS=ci:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "CRON_SECRET=$(openssl rand -hex 16)" >> "$GITHUB_ENV"
+      - name: Database roles (same as ops/postgres-init)
+        run: PGPASSWORD=zoomix psql -h localhost -U zoomix -d zoomix -f ops/postgres-init/01-roles.sql
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm check:bundle
+
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --no-banner --config /repo/.gitleaks.toml --redact
+      - name: Semgrep
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep:latest semgrep scan --metrics=off --quiet --config p/owasp-top-ten --config p/typescript --config p/nextjs --config p/secrets --config /src/.semgrep.yml --severity ERROR --error /src
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm audit --audit-level high --prod

@@ -15,8 +15,15 @@ const ALLOW: Record<'content' | 'submissions' | 'avatars', { ext: string[]; mime
 export interface VirusScanner {
   scan(buf: Buffer): Promise<'clean' | 'infected'>;
 }
-/** No-op by default; a ClamAV adapter can be plugged in (docs/08 Files). */
-export const virusScanner: VirusScanner = { scan: async () => 'clean' };
+/** ClamAV when CLAMAV_HOST is set (fail closed); otherwise a no-op (dev/test, or until clamd is provisioned — D63). */
+export const virusScanner: VirusScanner = {
+  scan: async (buf) => {
+    const host = process.env.CLAMAV_HOST;
+    if (!host) return 'clean';
+    const { clamdScan } = await import('./clamav');
+    return clamdScan(buf, { host, port: Number(process.env.CLAMAV_PORT ?? 3310) });
+  },
+};
 
 export interface StoredFile {
   key: string;

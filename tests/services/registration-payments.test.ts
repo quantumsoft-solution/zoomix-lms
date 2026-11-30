@@ -40,7 +40,7 @@ beforeAll(async () => {
 const input = (o: Record<string, unknown> = {}) =>
   registrationSchema.parse({
     idempotencyKey: `reg-${Math.random().toString(36).slice(2, 12)}`,
-    student: { role: 'STUDENT', nameAr: 'مريم حسن', nameEn: 'Mariam Hassan', phone: phone(), branchId: nc },
+    student: { role: 'STUDENT', consentBy: 'SELF', nameAr: 'مريم حسن', nameEn: 'Mariam Hassan', phone: phone(), branchId: nc },
     levelId: lvl1,
     groupId: gNC,
     planType: 'INSTALLMENTS',
@@ -110,9 +110,9 @@ describe('J-R1 registration wizard — atomic (M4 AC)', () => {
 
 describe('student file without branch (wizard sends none)', () => {
   it('receptionist → own branch; manager → group branch', async () => {
-    const r1 = await register(await ctxFor(A, rec), input({ student: { role: 'STUDENT', nameAr: 'بدون فرع', nameEn: 'No Branch', phone: phone() }, firstPayment: undefined }), OPTS);
+    const r1 = await register(await ctxFor(A, rec), input({ student: { role: 'STUDENT', consentBy: 'SELF', nameAr: 'بدون فرع', nameEn: 'No Branch', phone: phone() }, firstPayment: undefined }), OPTS);
     expect((await tenantDb(A).studentProfile.findFirstOrThrow({ where: { id: r1.studentId } })).homeBranchId).toBe(nc);
-    const r2 = await register(await ctxFor(A, manager), input({ student: { role: 'STUDENT', nameAr: 'بدون فرع', nameEn: 'No Branch', phone: phone() }, firstPayment: undefined }), OPTS);
+    const r2 = await register(await ctxFor(A, manager), input({ student: { role: 'STUDENT', consentBy: 'SELF', nameAr: 'بدون فرع', nameEn: 'No Branch', phone: phone() }, firstPayment: undefined }), OPTS);
     expect((await tenantDb(A).studentProfile.findFirstOrThrow({ where: { id: r2.studentId } })).homeBranchId).toBe(nc);
   });
 });
@@ -189,7 +189,7 @@ describe('M5 transfer & J-R2 requests', () => {
   it('public form: honeypot + validation; lands in the branch inbox; state machine enforced', async () => {
     const prog = await tenantDb(A).program.findFirstOrThrow({});
     expect((await submitPublicRequest(A, { name: 'Bot', phone: '01012345678', programId: prog.id, preferredBranchId: nc, website: 'spam' }, { ip: '7.7.7.7' })).ok).toBe(false);
-    expect((await submitPublicRequest(A, { name: 'سلمى', phone: '01012345678', programId: prog.id, preferredBranchId: nc }, { ip: '7.7.7.8' })).ok).toBe(true);
+    expect((await submitPublicRequest(A, { name: 'سلمى', phone: '01012345678', programId: prog.id, preferredBranchId: nc, consent: 'on' }, { ip: '7.7.7.8' })).ok).toBe(true);
     const inbox = await listRequests(await ctxFor(A, rec), { status: 'NEW' });
     expect(inbox.some((r) => r.name === 'سلمى')).toBe(true);
     expect((await listRequests(await ctxFor(A, recHE), { status: 'NEW' })).some((r) => r.name === 'سلمى')).toBe(false);

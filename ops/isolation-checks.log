@@ -1,0 +1,2 @@
+2026-11-29T18:46:46.536Z tenant-isolation PASS db=zoomix_perf academies=3 tables=69 rows=230186
+2026-11-29T18:47:11.361Z tenant-isolation PASS db=zoomix_perf academies=3 tables=69 rows=230186

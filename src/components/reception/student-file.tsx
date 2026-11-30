@@ -1,5 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import { Card, CardHeader, PageHeader } from '@/components/ui/card';
+import { PrivacyPanel } from '@/components/users/privacy-panel';
+import { HandoverLink } from '@/components/users/handover-link';
 import { Chip, StatusChip } from '@/components/ui/chip';
 import { LinkTabs } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
@@ -24,7 +26,7 @@ export async function StudentFile({ ctx, locale, id, base, tab }: { ctx: UserCtx
   const st = await ctx.db.studentProfile.findFirst({
     where: { AND: [scopeWhere(ctx.user, 'users', 'student'), { id }] },
     include: {
-      user: { select: { phone: true, email: true, isActive: true } },
+      user: { select: { id: true, phone: true, email: true, isActive: true, lastLoginAt: true } },
       homeBranch: { select: { nameAr: true, nameEn: true } },
       enrollments: { include: { group: { include: { level: { include: { program: true } } } } }, orderBy: { enrolledAt: 'desc' }, take: 20 },
       followUps: { orderBy: { createdAt: 'desc' }, take: 50 },
@@ -48,9 +50,30 @@ export async function StudentFile({ ctx, locale, id, base, tab }: { ctx: UserCtx
           <dt className="text-muted">{t('users.form.nationalId')}</dt><dd><bdi dir="ltr">{st.nationalIdHash ? maskTail('••••••••••••••', 0, 0) : '—'}</bdi></dd>
           <dt className="text-muted">{t('users.form.guardianName')}</dt><dd>{st.guardianName ?? '—'} {st.guardianPhone ? <bdi dir="ltr">{st.guardianPhone}</bdi> : null}</dd>
           <dt className="text-muted">{t('users.form.source')}</dt><dd>{st.source ? t.has(`users.sources.${st.source}`) ? t(`users.sources.${st.source}`) : st.source : '—'}</dd>
+          <dt className="text-muted">{t('privacy.consentLabel')}</dt><dd>{st.consentAt ? `${formatDate(st.consentAt, locale)} · ${t(`privacy.by.${st.consentBy ?? 'SELF'}`)}` : t('privacy.consentOffline')}</dd>
         </dl>
       </Card>
     );
+    if (!st.user.lastLoginAt && st.user.isActive && can(ctx.user, 'users', 'create'))
+      body = (
+        <div className="flex flex-col gap-4">
+          {body}
+          <Card>
+            <CardHeader title={t('users.handover.title')} />
+            <HandoverLink userId={st.user.id} phone={st.user.phone} />
+          </Card>
+        </div>
+      );
+    if (ctx.user.role === 'ADMIN')
+      body = (
+        <div className="flex flex-col gap-4">
+          {body}
+          <Card>
+            <CardHeader title={t('privacy.dsr.title')} sub={t('privacy.dsr.sub')} />
+            <PrivacyPanel studentProfileId={st.id} studentCode={st.studentCode} anonymized={!!st.anonymizedAt} />
+          </Card>
+        </div>
+      );
   } else if (active === 'enrollments') {
     const canTransfer = can(ctx.user, 'groups', 'assign');
     const others = canTransfer

@@ -29,7 +29,10 @@
     "vercel-build": "prisma generate && prisma migrate deploy && next build",
     "db:perf:setup": "bash scripts/perf-setup.sh",
     "db:seed:large": "tsx prisma/seed-large.ts",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "ops:dr-drill": "bash scripts/ops/dr-drill.sh",
+    "ops:tenant-isolation": "tsx scripts/ops/tenant-isolation-check.ts",
+    "ops:tenant-restore": "tsx scripts/ops/tenant-restore.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -77,6 +80,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "15.5.29",
+    "eslint-plugin-security": "3.0.1",
     "postcss": "^8.5.34",
     "prettier": "^3.10.1",
     "prisma": "6.19.3",

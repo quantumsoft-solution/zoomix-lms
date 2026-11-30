@@ -2,6 +2,8 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { cancelWindow, scheduleWindow } from '@/server/platform/maintenance';
+import { zonedTimeToUtc } from '@/lib/format';
 import { assertPlatformHost, getPlatformSession, setPlatformCookie } from '@/server/platform/guard';
 import { completePlatform2fa, platformLogin, platformLogout, PLATFORM_COOKIE, verifyPlatformTotp } from '@/server/platform/auth';
 import { createAcademy, inviteFirstAdmin, setAcademyStatus, updatePlan } from '@/server/platform/academies';
@@ -64,6 +66,7 @@ async function platformMutation<T>(fn: (actor: { id: string }, m: Awaited<Return
 const planSchema = z.object({ plan: z.string().trim().min(2).max(30), maxStudents: z.coerce.number().int().min(1).max(1_000_000), maxBranches: z.coerce.number().int().min(1).max(1000), storageQuotaMb: z.coerce.number().int().min(100).max(10_000_000) });
 
 export async function createAcademyAction(raw: unknown) {
+  // eslint-disable-next-line security/detect-unsafe-regex -- linear: no nested quantifiers, bounded input (reviewed Phase 6)
   const p = planSchema.extend({ slug: z.string().trim().toLowerCase().regex(/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/), nameAr: z.string().trim().min(2).max(120), nameEn: z.string().trim().min(2).max(120) }).safeParse(raw);
   if (!p.success) return { ok: false, error: 'validation' } as R;
   return platformMutation(async (actor, m) => ({ id: (await createAcademy(actor, p.data, m)).id }));
@@ -131,4 +134,20 @@ export async function endSupportFromConsoleAction(raw: unknown) {
     await endImpersonation(g.academyId, g.id);
     return true;
   });
+}
+
+/* ───────────── maintenance windows (docs/14 §8) ───────────── */
+const localDt = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/); // datetime-local, Africa/Cairo wall time
+const toUtc = (v: string) => zonedTimeToUtc(Number(v.slice(0, 4)), Number(v.slice(5, 7)), Number(v.slice(8, 10)), v.slice(11, 16), 'Africa/Cairo');
+
+export async function scheduleMaintenanceAction(raw: unknown) {
+  const p = z.object({ academyId: z.string().max(40).optional(), startsAt: localDt, endsAt: localDt, messageAr: z.string().trim().min(3).max(300), messageEn: z.string().trim().min(3).max(300), readOnly: z.boolean() }).safeParse(raw);
+  if (!p.success) return { ok: false, error: 'validation' } as R;
+  return platformMutation(async (actor, m) => ({ id: (await scheduleWindow(actor, { academyId: p.data.academyId || null, startsAt: toUtc(p.data.startsAt), endsAt: toUtc(p.data.endsAt), messageAr: p.data.messageAr, messageEn: p.data.messageEn, readOnly: p.data.readOnly }, m)).id }));
+}
+
+export async function cancelMaintenanceAction(raw: unknown) {
+  const p = z.object({ id: z.string().max(40) }).safeParse(raw);
+  if (!p.success) return { ok: false, error: 'validation' } as R;
+  return platformMutation((actor, m) => cancelWindow(actor, p.data.id, m));
 }

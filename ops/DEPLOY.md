@@ -1,4 +1,4 @@
-# Deploy runbook (docs/08, docs/14) — Phase 5 draft
+# Deploy runbook (docs/08, docs/14) — Phase 6 final
 
 ## Environments
 | Env | App | Database | Notes |
@@ -11,7 +11,15 @@
 All values live in the Vercel project (Production scope only) — never in git. See `.env.example` for the list:
 `DATABASE_URL` (app role `zoomix_app`, NOBYPASSRLS) · `MIGRATE_DATABASE_URL` (owner) · `APP_URL` · `SESSION_SECRET` ·
 `FIELD_ENC_KEYS` (keyring, newest first) · `HMAC_KEY` · `CRON_SECRET` · `PLATFORM_HOST` · `SINGLE_TENANT_SLUG` ·
-`S3_*` (optional; without it files use the DB driver, 4 MB cap — D45) · `SMTP_*`/`MAIL_FROM` (optional; without it mail is logged).
+`S3_*` (optional; without it files use the DB driver, 4 MB cap — D45) · `SMTP_*`/`MAIL_FROM` (optional; without it mail is logged) ·
+`SENTRY_DSN` (optional error tracking) · `CLAMAV_HOST`/`CLAMAV_PORT` (virus scanning, required before launch — ASVS G3).
+
+## CI
+`.github/workflows/ci.yml` runs on every push/PR to `main`:
+- **checks:** lint (+ security plugin, i18n, guards, boundaries), typecheck, unit/authz/tenancy tests on Postgres 16 with the RLS roles, build, JS budget.
+- **security:** gitleaks, Semgrep, `pnpm audit`.
+- E2E (`pnpm test:e2e`) runs before each release from a workstation or staging (it needs seeded demo accounts).
+- Opt-in local secret scan: `git config core.hooksPath .githooks`.
 
 ## Pre-deploy checklist (every release)
 1. `pnpm lint && pnpm typecheck && pnpm test` green.

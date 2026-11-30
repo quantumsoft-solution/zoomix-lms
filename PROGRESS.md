@@ -360,4 +360,22 @@ Phase DoD: performance budgets met with the large seed ✅ · axe zero serious �
 
 **Tenant isolation: PASS**
 
-## Phase 6 — Security Verification & Launch Hardening (next)
+## Phase 6 — Security Verification & Launch Hardening (in progress, 2026-11-29)
+Gaps found while drafting the ASVS checklist (documented in docs/12/14 but not yet built) are fixed first:
+- [ ] PDPL data-subject procedure: export one student's data (JSON + files ZIP) and anonymize on request (Admin, step-up, audited)
+- [ ] Consent captured at registration (public form + reception wizard), guardian consent for < 18
+- [ ] Retention jobs: rate-limit/login-attempt rows 90 days; students inactive 5 years → anonymized
+- [ ] Security alert rules (failed logins/tenant, permission denials/user, large exports, impersonation) → security log + admin notification
+- [ ] CSP violation reporting endpoint (`report-uri`) → security log
+- [ ] Maintenance windows: banner 48 h before, read-only mode rejects writes; public status page
+- [ ] `ErrorReporter` interface with PII scrubbing (Sentry adapter when `SENTRY_DSN` is set)
+- [ ] `eslint-plugin-security` in lint
+Verification:
+- [ ] ASVS 4.0.3 L2 checklist item by item → `docs/security/ASVS-L2-checklist.md`
+- [ ] Full OWASP ZAP active scan (authenticated) against the staging-like production build; fix or risk-accept
+- [ ] Semgrep / gitleaks / `pnpm audit` clean; dependency review
+- [ ] Tenant isolation suite + RLS-only (app scope disabled) check against the production-like dataset (zoomix_perf)
+- [ ] DR drill: full restore of the large DB within RTO; per-tenant restore drill (`ops/scripts/tenant-extract.sh`)
+- [ ] Runbooks final: DEPLOY, ROLLBACK, BACKUP-RESTORE, INCIDENT, DR
+- [ ] External pentest scope document `docs/security/pentest-scope.md`
+- [ ] k6 5k-VU peak against real staging (needs approval: Vercel preview + Neon branch)

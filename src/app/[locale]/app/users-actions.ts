@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { defineAction } from '@/server/core/action';
 import { createUserSchema, privilegeChangeSchema } from '@/lib/validators/users';
-import { adminReset2fa, adminResetPassword, changePrivileges, createUser } from '@/server/services/users';
+import { adminReset2fa, adminResetPassword, changePrivileges, createUser, issueHandoverLink } from '@/server/services/users';
 import { confirmImport, validateImport } from '@/server/services/users-import';
 import { env } from '@/server/env';
 
@@ -71,4 +71,12 @@ export async function validateImportAction(input: Parameters<typeof validateImpo
 }
 export async function confirmImportAction(input: Parameters<typeof confirmImportActionImpl>[0]) {
   return confirmImportActionImpl(input);
+}
+
+const handoverLinkActionImpl = defineAction(
+  { module: 'users', action: 'create', input: z.object({ id: z.string().max(40), locale: loc }), stepUp: true },
+  async (ctx, input) => issueHandoverLink(ctx, input.id, { appUrl: env().APP_URL, locale: input.locale }),
+);
+export async function handoverLinkAction(input: Parameters<typeof handoverLinkActionImpl>[0]) {
+  return handoverLinkActionImpl(input);
 }

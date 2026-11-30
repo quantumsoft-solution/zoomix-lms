@@ -26,7 +26,8 @@ export interface FormState {
 }
 
 const locale = z.enum(['ar', 'en']);
-const loginSchema = z.object({ identifier: z.string().trim().min(3).max(200), password: z.string().min(1).max(200), locale, next: z.string().max(300).optional() });
+const loginSchema = z.object({ identifier: z.string().trim().min(3).max(200), password: z.string().min(1).max(128), locale, next: z.string().max(300).optional() });
+// eslint-disable-next-line security/detect-unsafe-regex -- linear: no nested quantifiers, bounded input (reviewed Phase 6)
 const safeNext = (next: string | undefined) => (next && /^\/(ar|en)\/app(\/[\w\-/]*)?$/.test(next) ? next : null);
 
 export async function loginAction(_: FormState, fd: FormData): Promise<FormState> {

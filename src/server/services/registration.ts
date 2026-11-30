@@ -21,6 +21,7 @@ import { notify } from './notifications';
 import { hmac } from '../security/crypto';
 import { limit } from '../security/rate-limit';
 import { registrationStudentSchema } from '@/lib/validators/users';
+import { CONSENT_VERSION } from '@/lib/privacy';
 
 export const OWNS = ['enrollment', 'waitingListEntry', 'registrationRequest', 'placementTest'] as const;
 
@@ -226,12 +227,13 @@ export const publicRequestSchema = z.object({
   preferredMode: z.enum(['IN_PERSON', 'ONLINE', 'HYBRID']).optional(),
   preferredTime: z.string().trim().max(80).optional(),
   website: z.string().max(0).optional(), // honeypot — must stay empty (M4 AC)
+  consent: z.preprocess((v) => v === 'on' || v === 'true' || v === true, z.literal(true)), // PDPL notice accepted
 });
 
 /** Public, unauthenticated (rate limited per IP + honeypot). Returns nothing that reveals data. */
 export async function submitPublicRequest(academyId: string, raw: unknown, meta: { ip?: string | null }) {
   const p = publicRequestSchema.safeParse(raw);
-  if (!p.success) return { ok: false as const, error: 'validation' };
+  if (!p.success) return { ok: false as const, error: p.error.issues.some((i) => i.path[0] === 'consent') ? 'consentRequired' : 'validation' };
   if ((await limit(academyId, 'publicForm', meta.ip ?? 'na')).limited) return { ok: false as const, error: 'rateLimited' };
   const db = tenantDb(academyId);
   const [prog, branch] = await Promise.all([
@@ -241,7 +243,7 @@ export async function submitPublicRequest(academyId: string, raw: unknown, meta:
   if (!prog || !branch) return { ok: false as const, error: 'validation' };
   const phone = p.data.phone.replace(/^\+20|^0020/, '0').replace(/^(?!0)/, '0');
   const r = await db.registrationRequest.create({
-    data: { source: 'PUBLIC_FORM', name: p.data.name, phone, email: p.data.email?.toLowerCase() ?? null, programId: prog.id, preferredBranchId: branch.id, preferredMode: p.data.preferredMode ?? null, preferredTime: p.data.preferredTime ?? null },
+    data: { source: 'PUBLIC_FORM', name: p.data.name, phone, email: p.data.email?.toLowerCase() ?? null, programId: prog.id, preferredBranchId: branch.id, preferredMode: p.data.preferredMode ?? null, preferredTime: p.data.preferredTime ?? null, consentAt: new Date(), consentVersion: CONSENT_VERSION },
   });
   const recs = await db.user.findMany({ where: { academyId, role: 'RECEPTIONIST', branchId: branch.id, isActive: true }, select: { id: true }, take: 20 });
   for (const u of recs) await db.notification.create({ data: { userId: u.id, type: 'request.new', title: p.data.name, link: null, data: { requestId: r.id } } });

@@ -413,6 +413,10 @@ model StudentProfile {
   notes          String?
   homeBranchId   String
   photoUrl       String?
+  consentAt      DateTime? // PDPL consent (null = captured offline / legacy record)
+  consentBy      String? // SELF | GUARDIAN (under 18)
+  consentVersion String?
+  anonymizedAt   DateTime? // data-subject erasure or retention (5 years inactive)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -637,6 +641,8 @@ model RegistrationRequest {
   assignedToId      String?
   notes             Json          @default("[]")
   studentId         String?
+  consentAt         DateTime? // PDPL: data-processing notice accepted on the public form
+  consentVersion    String?
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 

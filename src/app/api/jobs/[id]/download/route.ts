@@ -16,6 +16,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     where: { id, academyId: tenant.id, status: 'DONE', OR: [{ createdById: s.user.id }, ...(s.user.role === 'ADMIN' ? [{ type: 'tenant.export' }] : [])] },
   });
   if (job?.type === 'tenant.export' && (s.user.role !== 'ADMIN' || s.user.impersonatorId)) return new Response('Forbidden', { status: 403 });
+  // personal-data exports can't leave through a support session either (docs/15 §5)
+  if (job?.type === 'privacy.export' && s.user.impersonatorId) return new Response('Forbidden', { status: 403 });
   const result = job?.result as { key?: string; filename?: string } | null;
   if (!result?.key) return new Response('Not found', { status: 404 });
   const url = await signTenantUrl(tenant.id, result.key, result.filename ?? 'export.xlsx');

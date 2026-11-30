@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isMinor } from '@/lib/privacy';
 import { blankToUndefined, optionalId } from './common';
 
 export const ACADEMY_ROLE_VALUES = ['ADMIN', 'MANAGER', 'HEAD_INSTRUCTOR', 'INSTRUCTOR', 'RECEPTIONIST', 'STUDENT'] as const;
@@ -34,6 +35,7 @@ export const createUserObject = z.object({
     guardianName: z.string().trim().max(120).optional(),
     guardianPhone: z.preprocess(blankToUndefined, phoneSchema.optional()),
     source: z.string().trim().max(40).optional(),
+    consentBy: z.enum(['SELF', 'GUARDIAN']).optional(), // PDPL consent captured at registration
     // instructor
     supervisorId: optionalId,
     specialties: z.array(z.string().max(40)).max(20).optional(),
@@ -49,7 +51,11 @@ export const createUserSchema = createUserObject
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 /** Student file inside the registration wizard: home branch is decided server-side (receptionist branch or group branch). */
-export const registrationStudentSchema = createUserObject.refine((v) => v.email || v.phone, { message: 'contactRequired', path: ['email'] });
+export const registrationStudentSchema = createUserObject
+  .refine((v) => v.email || v.phone, { message: 'contactRequired', path: ['email'] })
+  // PDPL (docs/12 §4.5): consent is mandatory for a new student file; a guardian consents for under-18s.
+  .refine((v) => v.consentBy, { message: 'consentRequired', path: ['consentBy'] })
+  .refine((v) => !isMinor(v.birthDate) || (v.consentBy === 'GUARDIAN' && v.guardianName), { message: 'guardianConsentRequired', path: ['consentBy'] });
 
 export const updateUserSchema = z.object({
   id: z.string().max(40),

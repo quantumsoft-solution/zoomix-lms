@@ -33,6 +33,7 @@ export function classifyHost(rawHost: string | null | undefined, cfg: HostConfig
   const suffix = `.${cfg.baseDomain}`;
   if (host.endsWith(suffix)) {
     const sub = host.slice(0, -suffix.length);
+    // eslint-disable-next-line security/detect-unsafe-regex -- linear: no nested quantifiers, bounded input (reviewed Phase 6)
     if (/^[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?$/.test(sub)) return { kind: 'tenant', slug: sub };
     return { kind: 'unknown' };
   }

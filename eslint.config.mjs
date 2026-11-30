@@ -1,6 +1,7 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FlatCompat } from '@eslint/eslintrc';
+import security from 'eslint-plugin-security';
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
@@ -10,6 +11,20 @@ const PHYSICAL = /(^|\s|:)-?(ml|mr|pl|pr|left|right|border-l|border-r|rounded-l|
 const config = [
   { ignores: ['.next/**', 'node_modules/**', 'playwright-report/**', 'test-results/**', 'next-env.d.ts', 'src/generated/**'] },
   ...compat.extends('next/core-web-vitals', 'next/typescript'),
+  // docs/12 §8: eslint-plugin-security on server code (SAST alongside Semgrep)
+  { files: ['src/server/**/*.ts', 'src/app/**/route.ts', 'src/app/**/*actions.ts'], ...security.configs.recommended },
+  {
+    files: ['src/server/**/*.ts', 'src/app/**/route.ts', 'src/app/**/*actions.ts'],
+    rules: {
+      // D59: obj[key] with typed/enum keys everywhere; prototype-pollution sinks are covered by Semgrep + zod-stripped input
+      'security/detect-object-injection': 'off',
+      'security/detect-unsafe-regex': 'error',
+      'security/detect-non-literal-regexp': 'error',
+      'security/detect-non-literal-fs-filename': 'error',
+      'security/detect-eval-with-expression': 'error',
+      'security/detect-child-process': 'error',
+    },
+  },
   {
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],

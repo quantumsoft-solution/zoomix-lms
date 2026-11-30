@@ -7,7 +7,8 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const files = walk('src/app');
 const GUARDS = /\b(defineAction|guardedRoute|requireTenant|getSession|requireUserCtx|getPlatformSession|assertPlatformHost)\b/;
 // cron is guarded by a constant-time CRON_SECRET bearer check (not a user session)
-const PUBLIC_ROUTES = new Set(['src/app/api/health/live/route.ts', 'src/app/api/health/ready/route.ts', 'src/app/robots.ts', 'src/app/api/cron/jobs/route.ts', 'src/app/api/files/route.ts', 'src/app/api/support/enter/route.ts']);
+const PUBLIC_ROUTES = new Set(['src/app/api/health/live/route.ts', 'src/app/api/health/ready/route.ts', 'src/app/robots.ts', 'src/app/api/cron/jobs/route.ts', 'src/app/api/files/route.ts', 'src/app/api/support/enter/route.ts', 'src/app/api/csp-report/route.ts']);
+// /api/csp-report: browsers send violation reports unauthenticated; capped + rate-limited, stores nothing (docs/12 §5)
 // /api/support/enter: the single-use 2-minute code minted after platform TOTP step-up IS the credential (docs/15 §5)
 // /api/files is guarded by an HMAC-signed, 5-minute, tenant-prefixed token minted only after a scoped check
 const problems = [];
