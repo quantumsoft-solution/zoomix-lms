@@ -83,7 +83,7 @@ test('@mobile instructor shell at 360px RTL has no horizontal scroll', async ({ 
 
 test('CSRF: a cross-origin Server Action call is aborted (docs/12 §5)', async ({ request }) => {
   const fs = await import('node:fs');
-  const m = JSON.parse(fs.readFileSync('.next/server/server-reference-manifest.json', 'utf8')) as { node: Record<string, { exportedName?: string }> };
+  const m = JSON.parse(fs.readFileSync(`${process.env.E2E_BUILD_DIR ?? '.'}/.next/server/server-reference-manifest.json`, 'utf8')) as { node: Record<string, { exportedName?: string }> };
   const id = Object.entries(m.node).find(([, v]) => v.exportedName === 'loginAction')?.[0];
   expect(id).toBeTruthy();
   const port = process.env.E2E_PORT ?? 3100;

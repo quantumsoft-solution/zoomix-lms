@@ -122,7 +122,7 @@ test('receptionist cannot reach data migration (404) nor its template (403)', as
 test('PDPL: admin sees data-subject requests on a student file; receptionist does not', async ({ page }) => {
   await loginAs(page, 'reception.nc@zoomix.academy');
   await page.goto(`${BASE()}/ar/app/reception/students`);
-  const sHref = (await page.locator('main a[href*="/reception/students/"]').first().getAttribute('href'))!;
+  const sHref = (await page.locator('main a[href*="/reception/students/"]:not([href$="/new"])').first().getAttribute('href'))!;
   await page.goto(`${BASE()}${sHref}`);
   await expect(page.getByText('موافقة الخصوصية')).toBeVisible();
   await expect(page.getByTestId('privacy-panel')).toHaveCount(0);

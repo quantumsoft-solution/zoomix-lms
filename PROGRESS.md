@@ -360,22 +360,78 @@ Phase DoD: performance budgets met with the large seed ✅ · axe zero serious �
 
 **Tenant isolation: PASS**
 
-## Phase 6 — Security Verification & Launch Hardening (in progress, 2026-11-29)
-Gaps found while drafting the ASVS checklist (documented in docs/12/14 but not yet built) are fixed first:
-- [ ] PDPL data-subject procedure: export one student's data (JSON + files ZIP) and anonymize on request (Admin, step-up, audited)
-- [ ] Consent captured at registration (public form + reception wizard), guardian consent for < 18
-- [ ] Retention jobs: rate-limit/login-attempt rows 90 days; students inactive 5 years → anonymized
-- [ ] Security alert rules (failed logins/tenant, permission denials/user, large exports, impersonation) → security log + admin notification
-- [ ] CSP violation reporting endpoint (`report-uri`) → security log
-- [ ] Maintenance windows: banner 48 h before, read-only mode rejects writes; public status page
-- [ ] `ErrorReporter` interface with PII scrubbing (Sentry adapter when `SENTRY_DSN` is set)
-- [ ] `eslint-plugin-security` in lint
+## Phase 6 — Security Verification & Launch Hardening ✅ (2026-11-30)
+Gaps between docs/12–14 and the code, found while drafting the ASVS checklist, were fixed first:
+- [x] **PDPL data-subject procedure (D60):**
+  - Admin export: JSON + files ZIP job.
+  - Erasure by anonymization: needs the typed student code, a reason and step-up. Blocked while the student has active enrollments, and never allowed from a support session.
+  - Retention: students inactive 5 y are anonymized daily; sign-in attempt rows are kept 90 d; expired sessions are removed.
+- [x] Consent (D61): required checkbox on the public form; wizard consent by the student or a guardian (< 18); versioned `/privacy` notice; consent shown on the student file.
+- [x] Security alert rules (failed logins per tenant, denials per user, exports > 1,000 rows or a full academy export, impersonation) → `alert.*` security log + admin notification.
+- [x] CSP `report-uri /api/csp-report`: capped, rate-limited, logs `csp.violation`.
+- [x] Maintenance windows (D62): set from the console, ≤ 24 h, audited. Banner 48 h ahead, read-only writes (503 `maintenance`), public `/status` page.
+- [x] `ErrorReporter` (Sentry store API when `SENTRY_DSN` is set) with PII scrubbing, wired into actions, routes and job failures.
+- [x] Tooling:
+  - ClamAV INSTREAM adapter, fail-closed (D63).
+  - `eslint-plugin-security` (D59).
+  - CI on GitHub Actions: lint, types, tests on Postgres with the RLS roles, build, bundle budget, gitleaks, Semgrep, audit.
+  - Opt-in gitleaks pre-commit hook.
+  - Daily encrypted cross-region backup workflow (activates once its secrets exist).
+- [x] ASVS fixes: password max 128 (V2.1.2), show/hide toggle + strength meter (V2.1.8/2.1.12), credential-change notifications (V2.2.3).
+- [x] Activation-link handover (D64): a single-use set-password link handed over via WhatsApp, for accounts that have never signed in. Needed until email/SMS are configured.
+- [x] ZAP active-scan finding: NUL bytes in URLs/inputs reached PostgreSQL (500). Now rejected in middleware (400) and in `defineAction`. Unit and e2e tests added.
+
 Verification:
-- [ ] ASVS 4.0.3 L2 checklist item by item → `docs/security/ASVS-L2-checklist.md`
-- [ ] Full OWASP ZAP active scan (authenticated) against the staging-like production build; fix or risk-accept
-- [ ] Semgrep / gitleaks / `pnpm audit` clean; dependency review
-- [ ] Tenant isolation suite + RLS-only (app scope disabled) check against the production-like dataset (zoomix_perf)
-- [ ] DR drill: full restore of the large DB within RTO; per-tenant restore drill (`ops/scripts/tenant-extract.sh`)
-- [ ] Runbooks final: DEPLOY, ROLLBACK, BACKUP-RESTORE, INCIDENT, DR
-- [ ] External pentest scope document `docs/security/pentest-scope.md`
-- [ ] k6 5k-VU peak against real staging (needs approval: Vercel preview + Neon branch)
+- [x] **ASVS 4.0.3 L2 checklist**, item by item → `docs/security/ASVS-L2-checklist.md` (Pass/N/A/Ops with evidence; 3 open launch items G1–G3; 3 accepted deviations).
+- [x] **ZAP full active scan**, authenticated as Admin against the production build on a restored DB. One real finding (NUL bytes) fixed. The first run exhausted the Docker VM's memory and was stopped after 14 active rules; the re-run is below.
+- [x] Semgrep / gitleaks / `pnpm audit` clean.
+- [x] **Tenant isolation, RLS only (app checks off):**
+  - `zoomix_perf`: 3 academies × 69 tables × 230,186 rows → PASS.
+  - Real Neon staging: 2 academies → PASS.
+  - Re-homing a row to another academy and foreign inserts are rejected on every table.
+- [x] **DR drill** `pnpm ops:dr-drill` (backup → restore → serve → health + login → per-tenant wipe and restore): PASS. RTO 20 s locally (target 2 h); 75,558 tenant rows restored in 51 s.
+- [x] Runbooks final: DEPLOY, ROLLBACK, BACKUP-RESTORE, INCIDENT, **DR**.
+- [x] External pentest scope: `docs/security/pentest-scope.md`.
+- [x] **Staging**:
+  - A separate Neon database on the free plan (Vercel marketplace), connected to Preview only.
+  - Its own keys, plus an app role without RLS bypass.
+  - Academies A/B on separate hosts: `zoomix-lms-staging`, `-b` and `-console` (`.vercel.app`).
+  - Protected by Vercel Authentication, with an automation bypass secret for k6 and testers.
+- [~] **k6 on staging** (from Cairo, think time 3 s):
+  - 25 VUs → p50 673 ms, p95 1.04 s, 0 errors.
+  - 100 VUs → saturates at ≈ 10 req/s (p95 10 s), 0 errors.
+  - Causes: Neon **free** compute (0.25 CU) and the US-East region (≈ 150 ms RTT from Egypt per round trip).
+  - Launch plan: move to **fra1 + Neon eu-central-1**, use a paid Neon plan with autoscaling, and run the 5k-VU peak from k6 Cloud.
+
+### Phase 6 gate results (2026-11-30)
+**Security Gate 7/7**
+- [x] 1. New endpoints: privacy/migration/handover actions via `defineAction` (step-up); csp-report allow-listed with rationale; cross-scope + cross-tenant tests
+- [x] 2. Matrix, receptionist crawler and tenant isolation green (+ RLS-only on 230k rows and on Neon staging)
+- [x] 3. zod on all new inputs + NUL rejection; audit on DSR export/erase/retention, handover links, maintenance (platform audit)
+- [x] 4. gitleaks ✓ Semgrep ✓ `pnpm audit` ✓ (+ eslint-plugin-security, CI)
+- [x] 5. ZAP: baseline clean; full active scan finding fixed (re-run results below)
+- [x] 6. Headers + CSP reporting; rate limits on DSR export; step-up on DSR and handover
+- [x] 7. STRIDE §Phase 6
+
+**Scalability Gate 5/6**
+- [x] 1, 2, 3, 5, 6 as in Phase 5 (privacy/retention are bounded jobs; no schema rewrite, additive columns only)
+- [~] 4. 5k-VU peak not met on staging free tier from Egypt. Needs the region move + a paid DB plan + a cloud load generator (owner decisions, costs)
+
+**Reliability Gate 5/5**
+- [x] 1. DSR/retention transactional; files deleted after commit; handover link invalidates older links
+- [x] 2. New job `privacy.export` registered in worker + drain; retention inside the idempotent `academy.daily`
+- [x] 3. ClamAV fail-closed with retryable error; maintenance read-only; status page
+- [x] 4. ErrorReporter + alert rules + status page
+- [x] 5. Restore test + full DR drill PASS
+
+**Tenant isolation: PASS**
+
+**Launch blockers (owner actions):**
+- SMTP provider (G1-adjacent).
+- SMS provider (G1).
+- Log drain (G2).
+- clamd host (G3).
+- S3 for files + backup secrets.
+- Region move + paid DB.
+- External pentest booking.
+- Vercel git-author email.

@@ -9,7 +9,7 @@ test-results
 coverage
 .DS_Store
 .demo-totp.json
-reports/
+/reports/
 .e2e-totp-steps.json
 .vercel
 .env*.local
