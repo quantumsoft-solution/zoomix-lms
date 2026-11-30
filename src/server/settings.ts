@@ -10,7 +10,7 @@ export const SETTING_DEFAULTS = {
   'academy.defaultLocale': 'ar',
   'academy.digits': 'latin' as 'latin' | 'arab',
   'academy.weekStart': 6, // Saturday
-  'branding.primary600': '#4A2FE6',
+  'branding.primary600': '#2F5FCB',
   'attendance.absenceLimitPercent': 25,
   'attendance.absenceWarningRatio': 0.75,
   'attendance.excusedCountsAsPresent': false,

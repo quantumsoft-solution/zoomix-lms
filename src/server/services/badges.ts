@@ -2,7 +2,7 @@ import { scopeWhere } from '../auth/scope';
 import { can } from '../auth/permissions';
 import type { UserCtx } from '../ctx';
 
-/** Sidebar count badges (lime pill). Cheap counts only, scope + tenant filtered. */
+/** Sidebar count badges (gold pill). Cheap counts only, scope + tenant filtered. */
 export async function navBadges(ctx: UserCtx): Promise<Record<string, number>> {
   const { user, db } = ctx;
   const out: Record<string, number> = {};

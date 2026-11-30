@@ -118,7 +118,7 @@ export async function CertificatePrintPage({ ctx, locale, id }: { ctx: UserCtx; 
       <div className="no-print"><PrintButton label={t('print')} /></div>
       <div className="certificate-sheet bg-white text-ink-900 w-full max-w-[1000px] aspect-[297/210] rounded-lg shadow-lg border-[10px] border-double border-primary-600 p-[5%] flex flex-col items-center justify-between text-center">
         <div className="flex flex-col items-center gap-1">
-          <Award className="size-12 text-accent-500" />
+          <Award className="size-12 text-accent-600" />
           <span className="font-bold text-lg">{ar ? s['academy.nameAr'] : s['academy.nameEn']}</span>
         </div>
         <div className="flex flex-col items-center gap-2">
@@ -156,7 +156,7 @@ export async function StudentCertificatePage({ ctx, locale, base }: { ctx: UserC
           {rows.map((c) => (
             <Card key={c.id} className="flex flex-col gap-2">
               <div className="flex items-center gap-3">
-                <span className="size-10 rounded-md bg-accent-500/20 text-accent-500 grid place-items-center"><Award className="size-5" /></span>
+                <span className="size-10 rounded-md bg-accent-500/20 text-accent-600 grid place-items-center"><Award className="size-5" /></span>
                 <div className="flex-1 min-w-0">
                   <b className="block font-semibold">{ar ? c.enrollment.group.level.program.nameAr : c.enrollment.group.level.program.nameEn}</b>
                   <span className="text-caption text-muted">{ar ? c.enrollment.group.level.nameAr : c.enrollment.group.level.nameEn} · <bdi dir="ltr">{c.number}</bdi></span>

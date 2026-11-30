@@ -93,7 +93,7 @@ export default async function DevUi({ params }: { params: Promise<{ locale: stri
       <Card>
         <CardHeader title={ar ? 'الألوان' : 'Colors'} />
         <div className="flex flex-wrap gap-2.5">
-          {[['Primary 600', '--primary-600'], ['Primary 100', '--primary-100'], ['Ink 900', '--ink-900'], ['Accent lime', '--accent-500'], ['Online', '--mode-online'], ['Success', '--success'], ['Warning', '--warning'], ['Danger', '--danger'], ['Canvas', '--bg']].map(([n, v]) => (
+          {[['Primary 600', '--primary-600'], ['Primary 100', '--primary-100'], ['Ink 900', '--ink-900'], ['Accent gold', '--accent-500'], ['Online', '--mode-online'], ['Success', '--success'], ['Warning', '--warning'], ['Danger', '--danger'], ['Canvas', '--bg']].map(([n, v]) => (
             <div key={n} className="w-24">
               <div className="h-14 rounded-[12px] border border-border" style={{ background: `var(${v})` }} />
               <b className="block text-caption mt-1.5">{n}</b>

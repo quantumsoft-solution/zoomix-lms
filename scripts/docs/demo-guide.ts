@@ -67,7 +67,7 @@ body { font-family: "Geeza Pro", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-s
 h1 { font-size: 26pt; margin: 0 0 6px; color: #24176F; } h2 { font-size: 16pt; color: #3B22C2; margin: 22px 0 8px; border-bottom: 2px solid #E3DDFF; padding-bottom: 4px; }
 h3 { font-size: 12.5pt; margin: 14px 0 4px; } p { margin: 4px 0; }
 .cover { height: 260mm; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
-.brand { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: #4A2FE6; color: #C6F432; font-weight: 800; font-size: 28pt; }
+.brand { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: #2F5FCB; color: #EDC042; font-weight: 800; font-size: 28pt; }
 .lead { font-size: 13pt; color: #5E6278; }
 .box { border: 1px solid #E7E8F0; border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: #FAFAFD; }
 .warn { border-color: #F5C2C3; background: #FDECEC; color: #8a1f24; }
@@ -79,7 +79,7 @@ code, .ltr { direction: ltr; unicode-bidi: embed; font-family: Menlo, Consolas, 
 .shot { page-break-inside: avoid; margin: 14px 0 18px; } .shot img { width: 100%; border: 1px solid #E7E8F0; border-radius: 10px; } .shot.mobile img { width: 38%; display: block; margin: 0 auto; }
 ol, ul { margin: 4px 0; padding-inline-start: 22px; } li { margin: 2px 0; }
 .pb { page-break-before: always; }
-.step { display: flex; gap: 10px; margin: 8px 0; } .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #4A2FE6; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 10pt; }
+.step { display: flex; gap: 10px; margin: 8px 0; } .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #2F5FCB; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 10pt; }
 .small { font-size: 9.5pt; color: #5E6278; }
 </style></head><body>
 

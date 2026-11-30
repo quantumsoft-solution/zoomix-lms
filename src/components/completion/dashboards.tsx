@@ -73,7 +73,7 @@ export async function ManagerDashboard({ ctx, locale, base }: { ctx: UserCtx; lo
         <Card>
           <CardHeader title={t('comp.dash.pending')} />
           <ul className="flex flex-col gap-2">
-            <li><A href={`${base}/certificates?s=NOMINATED`} className="flex items-center gap-2 hover:text-primary-600"><Award className="size-4 text-accent-500" /><span className="flex-1">{t('comp.dash.pendingCerts')}</span><b className="num">{m?.pendingCertificates ?? 0}</b></A></li>
+            <li><A href={`${base}/certificates?s=NOMINATED`} className="flex items-center gap-2 hover:text-primary-600"><Award className="size-4 text-accent-600" /><span className="flex-1">{t('comp.dash.pendingCerts')}</span><b className="num">{m?.pendingCertificates ?? 0}</b></A></li>
             <li><A href={`${base}/payments`} className="flex items-center gap-2 hover:text-primary-600"><BadgePercent className="size-4 text-warning" /><span className="flex-1">{t('comp.dash.pendingDiscounts')}</span><b className="num">{m?.pendingDiscounts ?? 0}</b></A></li>
           </ul>
         </Card>

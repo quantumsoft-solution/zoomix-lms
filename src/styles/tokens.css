@@ -1,14 +1,14 @@
 /* ZOOMIX design tokens — docs/07-design-system.md §1; semantic/text shades darkened to WCAG AA (D56). Brand colors overridable at runtime. */
 :root {
-  /* Primary — Zoomix Indigo */
-  --primary-50:#F1EEFF; --primary-100:#E3DDFF; --primary-200:#C8BCFF; --primary-300:#A794FF;
-  --primary-400:#8466FA; --primary-500:#6744F0; --primary-600:#4A2FE6; --primary-700:#3B22C2;
-  --primary-800:#2F1C9A; --primary-900:#24176F;
-  /* Accent — Zoom Lime */
-  --accent-400:#D4F75C; --accent-500:#C6F432; --accent-600:#A8D61A;
+  /* Primary — Zoomix Royal Blue (from the logo background; 600 = 5.6:1 with white text, AA) */
+  --primary-50:#EEF3FD; --primary-100:#DCE6FA; --primary-200:#B9CCF4; --primary-300:#8EABEB;
+  --primary-400:#5F86DE; --primary-500:#3B6AD2; --primary-600:#2F5FCB; --primary-700:#264FB0;
+  --primary-800:#1F4190; --primary-900:#1A3471;
+  /* Accent — Zoomix Gold (logo lettering & cap) */
+  --accent-400:#F6D365; --accent-500:#EDC042; --accent-600:#C9971A;
   /* Ink & neutrals */
-  --ink-950:#0B1026; --ink-900:#0E1530; --ink-800:#18203F;
-  --bg:#F6F7FB; --surface:#FFFFFF; --surface-2:#FAFAFD;
+  --ink-950:#081231; --ink-900:#0D1B45; --ink-800:#16295F;
+  --bg:#F5F7FC; --surface:#FFFFFF; --surface-2:#FAFAFD;
   --border:#E7E8F0; --border-strong:#D5D7E3;
   --text:#14172B; --text-muted:#5E6278; --text-subtle:#6E7182; /* AA ≥ 4.5:1 on surfaces & chips (D56) */
   /* Semantic */
@@ -19,7 +19,7 @@
   --gray-chip-bg:#F0F1F5;
   --online-bg:#E3F6F6;
   /* Delivery modes */
-  --mode-inperson:#4A2FE6; --mode-online:#0A7A79; --mode-hybrid:#9A6402;
+  --mode-inperson:#2F5FCB; --mode-online:#0A7A79; --mode-hybrid:#9A6402;
   /* Shape */
   --radius-sm:8px; --radius:12px; --radius-lg:16px; --radius-pill:999px;
   --shadow-sm:0 1px 2px rgba(16,24,40,.05);
@@ -27,9 +27,9 @@
   --shadow-lg:0 12px 32px rgba(16,24,40,.10);
 }
 .dark {
-  --bg:#0B1026; --surface:#121A36; --surface-2:#0F1730; --border:#232C4D; --text:#ECEEF7;
+  --bg:#081231; --surface:#0F1D45; --surface-2:#0C1839; --border:#203365; --text:#ECEEF7;
   --text-muted:#A3A8C3;
-  --border-strong:#2E3860; --text-subtle:#7C82A3; --gray-chip-bg:#1E2747; --online-bg:#0E2A33;
+  --border-strong:#2A3F78; --text-subtle:#7C82A3; --gray-chip-bg:#1E2747; --online-bg:#0E2A33;
   --success-bg:#0F2E22; --warning-bg:#33270B; --danger-bg:#3A1A22; --info-bg:#132A4A;
-  --primary-50:#1D1A4A; --primary-100:#262063;
+  --primary-50:#14275A; --primary-100:#1B3270;
 }
